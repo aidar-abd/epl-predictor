@@ -1,0 +1,11 @@
+# Python 3.13. Direct dependencies only, pinned to exact versions.
+# Packages are added layer by layer (see PLAN.md).
+pandas==3.1.2
+numpy==2.5.5
+matplotlib==3.11.2
+requests==2.34.2
+pytest==9.2.0
+jupyter==1.1.1
+nbconvert==7.17.2
+nbformat==5.11.1
+ipykernel==7.4.0

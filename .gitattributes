@@ -1,0 +1,2 @@
+# Raw data is stored byte-for-byte (no line-ending conversion), so manifest hashes stay valid.
+data/raw/** -text
