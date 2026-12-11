@@ -1,0 +1,5 @@
+comparison,a,b,mean_diff,ci_low,ci_high,includes_zero,seasons_a_better
+ablation: + form and context,LR full N=10,LR Elo,-0.0107,-0.021,-0.0005,False,3
+LR on Elo vs the Elo rule,LR Elo,Elo rule,-0.0052,-0.0108,0.0001,True,2
+best LR vs Elo rule,LR full N=10,Elo rule,-0.0159,-0.0271,-0.0037,False,3
+best LR vs bookmakers,LR full N=10,Pinnacle closing,0.0186,0.0068,0.0298,False,0

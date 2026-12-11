@@ -153,8 +153,8 @@ Size limit: a few dozen features at most for about 3,000 training matches.
 Design rules:
 - All models get both teams' values; the key features (Elo, xG) also as a
   difference (home − away).
-- One rolling window (5 or 10 matches) for all groups, chosen once on
-  walk-forward validation.
+- One rolling window for all groups, chosen once on walk-forward
+  validation: **10 matches** (LOG #20).
 - Known gap: "days since last match" ignores European and cup matches.
 - Left out (listed as limitations): injuries and lineups, weather, referees,
   transfer spending, bookmaker odds (kept as the benchmark).
@@ -244,7 +244,8 @@ seasons stay unseen. Not part of `run_all.py`.
    one-third back toward the average at the start of each season.
 3. **Form and context features** (groups 2 and 2b). Rolling windows run
    across season boundaries (a team's last N league matches); promoted teams
-   use the average of past promoted teams until they have N matches (LOG #6).
+   use the average of past promoted teams until they have N matches (LOG #6),
+   blended in by padding (LOG #10).
    Days since last match is capped (the 2020 pause gives gaps up to 107 days).
 4. **Non-AI baselines** (simple rules, no learning):
    - Historical shares: always predict the training-set share of home wins,
@@ -262,6 +263,12 @@ seasons stay unseen. Not part of `run_all.py`.
 
 **Done when:** all tests pass, and I have checked one Elo update and one
 form value by hand.
+
+**Status (2026-12-10):** complete. 83 tests pass; Elo and form hand-checks
+done (LOG #13, #17). Elo K = 50, H = 75; window N = 10; form and context
+group kept. Walk-forward log loss: historical shares 1.0582, Elo rule 0.9673,
+logistic regression (Elo + form + context) 0.9514, Pinnacle 0.9328.
+Decisions LOG #7–22. See `HANDOFF.md`.
 
 ### Layer 2 — More models
 - **Dixon-Coles:** a standard football statistics model. It estimates each
@@ -588,7 +595,11 @@ epl-predictor/
 
 - [ ] Gradient boosting library: LightGBM or XGBoost.
 - [ ] Neural network library: scikit-learn `MLPClassifier` (simpler) or PyTorch.
-- [ ] Rolling window for form and style: 5 or 10 matches.
+- [x] Rolling window for form and style: **10 matches** (LOG #8 rule, LOG #20).
+- [ ] Early-season test: "share of the last N matches played this season"
+      as a feature (LOG #22), Layer 2.
+- [ ] Elo K re-check inside a model (K = 50 was tuned for the Elo rule alone;
+      see `HANDOFF.md`, known issues), Layer 2.
 - [ ] Understat data in the repo: the brief asks for the evaluation data in the
       submission, so at least the match-level table used for evaluation must be
       included. Decide between the raw scraped files and only the processed

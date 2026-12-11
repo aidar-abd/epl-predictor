@@ -3,10 +3,11 @@
 Current state of the project, for the agent starting the next chat.
 Rewritten at the end of every layer (see `CLAUDE.md`). History is in `LOG.md`.
 
-**Last updated:** 2026-12-10, end of Layer 0.
-**Next:** Layer 1 — Backbone (`PLAN.md` §6).
+**Last updated:** 2026-12-10, end of Layer 1 (approved by the student).
+**Next:** Layer 2 — More models (`PLAN.md` §6).
 
-Read `CLAUDE.md`, then `PLAN.md`, then `LOG.md` before starting.
+Read `CLAUDE.md`, then this file, then `PLAN.md`, then `LOG.md` before starting.
+Note the `CLAUDE.md` rule added in Layer 1: **raise one decision at a time** (LOG #7).
 
 ---
 
@@ -14,101 +15,117 @@ Read `CLAUDE.md`, then `PLAN.md`, then `LOG.md` before starting.
 
 | Layer | Status |
 |---|---|
-| 0 — Setup and exploration | **Complete** (exploration Part A). Part B moved to Layer 3 (LOG #4). |
-| 1 — Backbone | Not started. **Start here.** |
-| 2–6 | Not started. |
+| 0 — Setup and exploration | Complete (Part B moved to Layer 3, LOG #4). |
+| 1 — Backbone | **Complete** (2026-12-10). 83 tests pass; both hand-checks done. |
+| 2 — More models | Not started. **Start here.** |
+| 3–6 | Not started. |
 
-## What Layer 0 built
+## What exists now
 
 | Path | What it is |
 |---|---|
-| `.venv/` | Project virtual environment, Python 3.13 (not in Git). |
-| `requirements.txt` | Direct dependencies, exact versions. Add packages here as layers need them (e.g. scikit-learn in Layer 1). |
-| `.gitignore` | Ignores `.venv/`, caches, notebook checkpoints. |
-| `src/config.py` | Settings: `LEAGUE = "E0"`, season splits (`WARMUP_SEASONS`, `TRAIN_SEASONS`, `VALIDATION_SEASONS`, `TEST_SEASONS`, `LIVE_SEASON`), paths, `season_code(2015) -> "1516"`, `season_label(2015) -> "2015-16"`. Seasons are identified by their **start year** everywhere. |
-| `src/download_data.py` | Downloads football-data CSVs + `notes.txt`. Finished seasons downloaded once (never overwritten); the current season (2026-27) is re-downloaded on each run. Each download is appended to `manifest.csv`. |
-| `src/load_data.py` | **Minimal loader** (Layer 0 version): `load_season(year)`, `load_seasons(years)`. Drops blank rows, parses day-first mixed dates, adds `Season` and `SeasonLabel`, sorts by date. Raises clear errors for a missing or empty file. **Layer 1 must add** the validation checks (row counts, duplicates, `FTR` vs goals, team names). |
-| `data/raw/football-data/` | `E0_1011.csv` … `E0_2627.csv` (17 seasons), `notes.txt` (column meanings), `manifest.csv`. **Never edit.** |
-| `notebooks/01_exploration.ipynb` | Exploration Part A, sections 1–8, training seasons only, executed with outputs saved. Section 8 lists the findings. Not part of `run_all.py`. Edit the notebook directly (it was generated once by a throwaway script that is not in the repo). |
-| `tests/test_load_data.py` | 5 tests, all pass: season codes, mixed dates + blank rows, missing/empty file errors, independent recount from the raw CSV. |
-| `LOG.md` | Decisions #1–6. |
-| Empty folders | `data/live/`, `outputs/{figures,tables}/`, `site/`, `docs/` (Git ignores empty folders). |
+| `src/config.py` | Settings: league, season splits, paths, `ELO_K = 50`, `ELO_H = 75`, `WINDOW_CANDIDATES = [5, 10]`, `RANDOM_SEED = 2026`, `N_BOOTSTRAP = 2000`. |
+| `src/load_data.py` | `load_matches(years)` = load + validate (row counts from the data, duplicates, FTR vs goals, numeric counts, one match per team per day, dates, team-name look-alikes). **Refuses test seasons** unless `allow_test=True`. |
+| `src/evaluate.py` | `log_loss`, `match_log_loss`, `accuracy`, `skill_score`, `check_probs` (every prediction is checked), `walk_forward(df, predict)` (train 2015-16 → season−1, score 2021-22, 2022-23, 2023-24), `paired_bootstrap`. **Reuse for every model.** Predictor signature: `predict(train_df, score_df) -> (n, 3)` H/D/A. |
+| `src/baselines.py` | Historical shares, always home (accuracy only, LOG #12), bookmaker odds → probabilities (proportional margin removal; missing odds → warning). |
+| `src/elo.py` | Plain Elo (LOG #9, #13): start 1500 (2010-11), promoted teams inherit the relegated average, ⅓ pull-back each summer. `compute_elo(df, K, H)` gives `EloHome`, `EloAway`, `EloDiff`, `EloExpHome` before kickoff. Elo rule: H = (1−d)E, D = d, A = (1−d)(1−E). |
+| `src/features.py` | `build_features(df, n)`: 12 form columns (points, GD, shots and shots on target for/against, both teams, LOG #16), rest days capped at 14 (LOG #14), promoted flags, season progress 0–1 (LOG #15). Form carries over seasons; promoted teams padded with earlier promoted teams' average (LOG #10). **History guard:** data must start in 2010-11 (LOG #18). Column lists: `ELO_COLUMNS`, `FORM_COLUMNS`, `CONTEXT_COLUMNS`. |
+| `src/models.py` | Multinomial logistic regression, standardised features (scaler fit on training rounds only), C = 1 passed as `alpha = 1/C` (scikit-learn 1.10), LOG #19. `logreg_predictor(features)`. |
+| `src/run_all.py` | **One command** rebuilds every Layer 1 number (~26 s): Elo grid, both windows, baselines, LR, window choice, ablation, bootstrap comparisons, C sensitivity, train vs validation, correlations, weights. Writes 8 CSVs to `outputs/tables/`. Stops if the Elo grid best ≠ `config`. Output is identical across runs. |
+| `tests/` | 83 tests: `test_load_data` (25), `test_evaluate` (17), `test_baselines` (7), `test_elo` (13), `test_features` (15), `test_models` (6). Includes no-look-ahead tests, planted-bug tests (Elo and features), label shuffle, independent recomputations from the raw CSVs, and both student hand-checks (dated). |
+| `.claude/skills/python-docstrings/SKILL.md` | Docstring skill (LOG #11). All `src/` modules except `download_data.py` have been documented and approved. |
+| `requirements.txt` | Now also `scikit-learn==1.10.0`. |
 
 ## Commands
 
 ```bash
 # from epl-predictor/  (Windows; Git Bash paths shown)
-.venv/Scripts/python src/download_data.py         # refresh data (only 2026-27 changes)
-.venv/Scripts/python -m pytest -q                 # run tests
-cd notebooks && ../.venv/Scripts/python -m jupyter nbconvert --to notebook --execute --inplace 01_exploration.ipynb
+.venv/Scripts/python -m pytest -q        # 83 tests, ~20 s
+.venv/Scripts/python src/run_all.py      # rebuild all Layer 1 numbers and tables
 ```
 
-A zmq "Proactor event loop" warning from nbconvert on Windows is harmless.
+## Key numbers (walk-forward validation, 1,140 matches, 2021-22 → 2023-24)
 
-## Data facts (checked)
+| Model | Log loss | Skill vs shares | Accuracy |
+|---|---|---|---|
+| Historical shares | 1.0582 | 0 | 45.8% |
+| Always home | ∞ | – | 45.8% |
+| Elo rule (K 50, H 75) | 0.9673 | 8.6% | 54.8% |
+| LR, Elo + home | 0.9621 | 9.1% | 55.4% |
+| **LR, Elo + form + context (N = 10)** | **0.9514** | **10.1%** | 55.8% |
+| Pinnacle closing (benchmark) | 0.9328 | 11.9% | 57.6% |
 
-- 16 finished seasons × 380 matches; 2026-27 had 140 matches on 2026-12-09.
-- 2025-26 download is byte-identical to the student's `../Data/E0.csv`.
-- Training seasons (2015-16 → 2022-23): 3,040 matches, 20 teams per season,
-  0 duplicate fixtures, `FTR` always agrees with goals, 0 missing values in
-  the columns used (`Date, HomeTeam, AwayTeam, FTHG, FTAG, FTR, HS, AS, HST, AST, HC, AC, PSCH, PSCD, PSCA`).
-- **File quirks:** 2014-15 has a trailing blank row; dates use 2-digit years in
-  some seasons and 4-digit in others (handled in the loader). `Time` exists only
-  from 2019-20.
-- **Pinnacle closing odds** (`PSCH/PSCD/PSCA`): present 2012-13 → 2025-26,
-  **missing in 2010-11, 2011-12 and 2026-27**. 2026-27 has `AvgC*` and `B365C*`.
-- 32 distinct team names in training seasons. Not yet checked that names stay
-  consistent into later seasons (Layer 1 task).
+Paired bootstrap (95% CI): + form and context vs Elo only −0.0107 [−0.0210, −0.0005] (kept, LOG #21);
+best LR vs Elo rule −0.0159 [−0.0271, −0.0037]; best LR vs Pinnacle +0.0186 [+0.0068, +0.0298].
+Window N = 10 vs 5: 0.0089 better [+0.0008, +0.0170] (LOG #20).
+Checks: label shuffle → 1.0583 (≈ shares, no leak); train vs validation gaps −0.040 to +0.006.
 
-## Key exploration findings (training seasons)
-
-- Results: 44.8% home / 23.4% draw / 31.8% away.
-- Bookmakers (Pinnacle closing, margin removed, average margin 2.34%): never
-  make the draw the favourite (max draw probability 33.9%); favourite wins
-  54.8%; log loss **0.9548** vs 1.0640 for historical shares (in-sample),
-  skill score 10.3%. Well calibrated for all three results.
-- Home advantage: home win share 37.9% (2020-21, no crowds; home goal difference
-  0.01) to 49.2%.
-- Promoted teams: ~1.0 points per match all season vs ~1.45 for established
-  teams; 10 of 24 finished in the bottom 3.
-- Form (last 5) and shot difference show strong, steady signal; rest days look
-  weak and confounded (cup/European matches missing). Rest gaps go up to 107
-  days (2020 COVID pause), so cap that feature.
-- 402 of 3,040 matches (13%) have a team with fewer than 5 earlier matches in
-  the same season; all in the first 5 rounds.
-
-## Decisions made (see LOG.md)
+## Decisions made in Layer 1 (see LOG.md)
 
 | # | Decision |
 |---|---|
-| 1 | Python 3.13 in `.venv/`. |
-| 2 | `requirements.txt` pins direct dependencies only, added per layer. |
-| 3 | Finished seasons downloaded once; current season re-downloaded; manifest records each download. |
-| 4 | Exploration Part B (Understat) at the start of Layer 3. |
-| 5 | Benchmark: Pinnacle closing odds on test seasons; average closing odds (`AvgC*`) on the live season; also score `AvgC*` on the test seasons to show how close it is to Pinnacle. |
-| 6 | Rolling form carries over across seasons (team's last N league matches). Promoted teams use the average of past promoted teams until they have N matches. |
+| 7 | Agent raises **one decision at a time** (added to `CLAUDE.md`). |
+| 8 | Window rule: walk-forward + paired bootstrap; tie → 5. |
+| 9, 13 | Plain Elo; K, H grid → **K = 50, H = 75** (grid extended once). |
+| 10 | Promoted-team form: padding with earlier promoted teams' average (first N matches). |
+| 11 | Docstring skill installed; run module by module after approval. |
+| 12 | Always home: accuracy only, log loss ∞. |
+| 14 | Rest days capped at 14; openers = 14. |
+| 15 | Season progress 0–1. |
+| 16 | Form stats: the PLAN list, 6 per team. |
+| 17 | Form hand-check: light check of the rule (Burnley 1.216). |
+| 18 | History guard (data must start in 2010-11). |
+| 19 | Logistic regression: multinomial, standardised, C = 1. |
+| 20 | **N = 10.** |
+| 21 | Form and context group **kept**. |
+| 22 | Early-season test added to the Layer 2 list. |
 
-## Still open (relevant to Layer 1)
+## Known issues and findings
 
-- Rolling window 5 vs 10 (PLAN §13): choose on walk-forward validation.
-- Elo settings K and H: tune on walk-forward validation (PLAN Layer 1 step 2).
-- Exact promoted-team fallback for form: "average of past promoted teams"
-  must use only seasons **before** the match (no leakage). Confirm the details
-  with the student when implementing.
-- Python docstrings skill not yet installed (`CLAUDE.md` → Docstrings: ask first).
+- **Recent points get a negative weight once Elo is in the model** (alone, positive).
+  Confirmed in the raw data: within an Elo band, form above the Elo-typical level
+  wins less. Read as K = 50 Elo over-crediting lucky runs. **K was tuned for the
+  Elo rule alone**; a lower K may suit Elo as a model input (open question below).
+- **Early season:** N = 10 is worse than N = 5 in matches 1–5 on average
+  (−0.016, CI includes 0) and better later and for promoted teams (LOG #20).
+- **Heavy feature overlap:** points vs GD r = 0.93; Elo vs recent points r = 0.91;
+  `EloDiff` is an exact combination of `EloHome`, `EloAway` and H.
+- Rest days ignore cup and European matches (limitation); H is constant, so
+  2020-21 (no crowds) is over-credited (limitation).
+- `choose_window` breaks ties toward the **first** item of `WINDOW_CANDIDATES`
+  (must stay `[5, 10]`).
+- The "§" in two `run_all.py` headings prints as "�" in the Windows console (cosmetic).
+- In the live season (Layer 6), "teams per season" for season progress is
+  counted from matches played so far; handle explicitly there.
 
-## Not done yet / housekeeping
+## Open questions for Layer 2 (raise one at a time)
 
-- **Nothing is committed.** `git init` was run (local repo, no remote, no
-  commits). The student decides when to commit; suggest committing Layer 0
-  before starting Layer 1.
-- No README yet (Layer 5), no `run_all.py` yet.
+1. Gradient boosting library: LightGBM or XGBoost (PLAN §13).
+2. Neural network: scikit-learn `MLPClassifier` or PyTorch (PLAN §13).
+3. Dixon-Coles: implementation (own code vs a package) and its time-weighting / settings.
+4. Tuning of boosting and MLP: validation curves on walk-forward (PLAN §8), what grid.
+5. **Early-season test** (LOG #22): feature "share of the last N matches played
+   this season", judged by the PLAN §6 keep rule.
+6. Whether to re-check Elo K inside a model (see known issues), or leave K = 50.
+7. Remaining checks: permutation importance (PLAN §6, after all groups are
+   chosen, maybe Layer 3), label shuffle per model type (PLAN §8), learning
+   curve (PLAN §8), and the `run_all.py` integration test on a two-season
+   sample (PLAN §9).
 
-## First steps for Layer 1
+## Housekeeping
 
-1. Ask the student whether to commit Layer 0 first.
-2. Extend `src/load_data.py` with the Layer 1 checks and a team-name
-   consistency check across all seasons; add tests.
-3. Then follow `PLAN.md` Layer 1 steps 2–7 (Elo, form/context features,
-   baselines, logistic regression, evaluation code, first results table).
-   Present significant choices to the student in the format in `CLAUDE.md`.
+- Layer 0 is commit `81745b1` on `master`. Layer 1 is one commit on branch
+  `layer-1` (see `git log`), including `outputs/tables/*.csv` (student's
+  choice: small, reproducible by `run_all.py`). Local repo, no remote.
+  Commit only when the student asks.
+- No README yet (Layer 5). Test seasons (2024-25, 2025-26) have never been loaded.
+
+## First steps for Layer 2
+
+1. Read the files above; run `python -m pytest` (expect 83 passed) and
+   `python src/run_all.py` (expect the numbers above).
+2. Raise the open questions one at a time, starting with the libraries.
+3. Add each model as a `predict(train, score)` function in `src/models.py`,
+   score it with `walk_forward` on the same features (`ELO + FORM + CONTEXT`,
+   N = 10), and add it to `run_all.py` and the results table.
+4. Run the overfitting checks (PLAN §8) for each model; record trade-offs.

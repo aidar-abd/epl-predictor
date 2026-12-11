@@ -1,0 +1,7 @@
+model,ll_2021,ll_2022,ll_2023,log_loss,skill_vs_shares,accuracy
+Historical shares,1.0695,1.051,1.054,1.0582,0.0,0.4579
+Always home,inf,inf,inf,inf,,0.4579
+Elo rule,0.9803,0.9707,0.9509,0.9673,0.0859,0.5482
+LR Elo,0.9706,0.973,0.9428,0.9621,0.0907,0.5535
+LR Elo + form + context (N=10),0.9598,0.9706,0.9239,0.9514,0.1009,0.5579
+Pinnacle closing,0.9367,0.9622,0.8995,0.9328,0.1185,0.5763

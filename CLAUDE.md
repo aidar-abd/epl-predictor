@@ -94,6 +94,12 @@ conclusions, the scope, or the effort, for example:
 - adding or dropping a layer, an analysis or an optional extra;
 - tools, libraries, hosting or anything published.
 
+**One decision at a time.** Raise a single decision, wait for the student's
+answer, record it, and only then raise the next one. Several decisions in one
+message are hard to discuss and follow up. If more decisions are coming, say
+so in one line (e.g. "two more after this: Elo settings, promoted-team
+fallback") without presenting them.
+
 Present each decision like this:
 
 1. **The decision:** one or two sentences in simple language. Explain any
