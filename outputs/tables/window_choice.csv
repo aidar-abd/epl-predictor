@@ -1,2 +1,2 @@
 comparison,mean_diff,ci_low,ci_high,includes_zero,chosen_window
-N=5 minus N=10,0.008850475955373274,0.0007851176460630282,0.017014393089559564,False,10
+N=5 minus N=10,0.0089,0.0008,0.017,False,10

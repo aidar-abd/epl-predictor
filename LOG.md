@@ -289,3 +289,276 @@ Format: decision · why · options considered · who decided · pushback (if any
   a hand-built interaction). Judged with the PLAN §6 keep rule. Origin: LOG #6
   idea, and the early-season split in #20.
 - Who: Agent → Student (added to the list; to be raised as a decision in Layer 2).
+
+**23. Gradient boosting: scikit-learn `HistGradientBoostingClassifier`; no XGBoost cross-check.**
+- Why: no new dependency (scikit-learn 1.10.0 is already pinned), same fit/predict
+  style as logistic regression, multiclass log loss and early stopping built in.
+  At ~2,300–3,000 training matches the libraries' speed differences do not
+  matter, and the expected score gap between well-tuned libraries (a few
+  thousandths) is smaller than our bootstrap interval (~±0.01).
+- Note: it grows trees leaf-wise (like LightGBM), so tree size and the minimum
+  matches per leaf are controlled in the tuning grid (decision 4).
+- Options: (a) LightGBM; (b) XGBoost; (c) scikit-learn `HistGradientBoostingClassifier`
+  (not in PLAN); plus an optional one-off XGBoost run as a sensitivity check.
+- Who: Agent → Student (chose c, no XGBoost check).
+- Pushback: the student asked whether XGBoost would differ much from
+  HistGradientBoosting or was worth trying; the agent explained both are the
+  same method, the expected gap is within noise, corrected its earlier
+  depth-wise vs leaf-wise point, and offered the cross-check (declined).
+
+**24. Neural network: scikit-learn `MLPClassifier`.**
+- Why: no new dependency; same fit/predict style as the other models; early
+  stopping and an L2 penalty are single settings; reproducible with a fixed seed.
+  The network is tiny (20 features, 1–2 small layers, ~3,000 matches), so
+  PyTorch's extra control is not needed.
+- Limitation (to report): its early stopping holds out a random 10% of the
+  training matches, not the most recent ones (no leakage: validation seasons
+  are never used). No dropout.
+- Options: (a) scikit-learn `MLPClassifier`; (b) PyTorch.
+- Who: Agent → Student (chose a).
+
+**25. Dixon-Coles: own code (scipy), with these settings.**
+- Model: Poisson goals with team attack/defence, one home advantage, and the
+  Dixon-Coles low-score correction ρ (0-0, 1-0, 0-1, 1-1). Scorelines up to
+  10–10 summed into H/D/A; rows checked to sum to 1. Uses only past
+  scorelines (not the 20 features), all known before kickoff.
+- Time weighting: weight = exp(−ξ × days ago); ξ chosen on walk-forward mean
+  log loss from {0, 0.001, 0.002, 0.003, 0.005} per day (half-lives ∞ / 693 /
+  347 / 231 / 139 days). Best on the grid edge → stop and propose widening.
+- Refit weekly, using only matches before that week (no leakage; later
+  matches in a week do not see earlier same-week results).
+- Data from 2015-16 (training start), as for the other models.
+- Promoted teams: earlier Premier League spells ignored (as LOG #10); start at
+  last season's relegated teams' average attack/defence (same as Elo). A small
+  penalty pulls every team toward its starting value (league average for
+  established teams, relegated average for promoted), fixed at about 3
+  matches' worth of data, not tuned; sensitivity at half and double reported.
+- Why own code: the promoted-team rule and the penalty are not supported by
+  the package; transparent and hand-checkable like Elo; no new dependency.
+- Options: (a) own code; (b) `penaltyblog` 1.13.2. Simpler variants offered
+  and not chosen: fit once per season; no penalty.
+- Who: Agent → Student (chose a, settings as proposed).
+
+**26. Tuning of boosting and the MLP: small fixed grids, simplicity tie-break.**
+- Boosting (`HistGradientBoostingClassifier`): max depth ∈ {1, 2, 3, 4, 6} ×
+  min matches per leaf ∈ {20, 50, 100} (15 combinations). Fixed: learning rate
+  0.05, at most 1,000 trees, early stopping (10 rounds without improvement),
+  one seed; 3 other seeds reported as a check.
+- MLP (`MLPClassifier`): hidden layers ∈ {(4), (8), (16), (32), (16, 16)} ×
+  L2 penalty ∈ {0.001, 0.1, 1, 10} (20 combinations). Fixed: standardised
+  features, Adam, early stopping (10 epochs without improvement); 5 seeds with
+  predictions averaged, in tuning and in the final model.
+- Rule (fixed before results): lowest mean walk-forward log loss; if a simpler
+  setting (shallower trees, smaller layers, larger penalty) is within 0.001,
+  pick the simpler one; best on a grid edge → stop and propose widening once.
+- Reported caveat: tuned models' validation scores are slightly optimistic
+  (picked on those seasons; LR was not tuned); Layer 4 test is the fair comparison.
+- Options: (a) small fixed grids; (b) random search (~60 combinations);
+  (c) library defaults.
+- Who: Agent → Student (chose a).
+
+**27. Gradient boosting result: depth 1, 50 matches per leaf (by the LOG #26 rule).**
+- Validation curve (mean walk-forward log loss): best depth 1 / min leaf 50 =
+  0.9616; log loss rises with depth (depth 6: 0.970–0.978). Depth 1 is the grid
+  floor (cannot be widened), min leaf 50 is inside the grid. Stumps win: no
+  evidence of useful feature interactions.
+- Comparisons (paired bootstrap, 95% CI): boosting minus LR +0.0102
+  [−0.0001, +0.0208] (LR better in 2 of 3 seasons); minus Elo rule −0.0057
+  [−0.0155, +0.0054]; minus Pinnacle +0.0288 [+0.0167, +0.0411] (no "too good
+  to be true" flag). Accuracy 56.0%.
+- Checks: train vs validation gap +0.019 / +0.017 / −0.008 (mild overfitting;
+  LR −0.007 / +0.006 / −0.040); early stopping kept 90–107 rounds; seeds 1–3
+  give 0.9630–0.9635 (main seed ~0.0015 optimistic); label shuffle → baseline
+  (now a test per model type).
+- Trade-offs: below LR; less interpretable (no weights); moderate overfitting
+  risk; low effort (no new package).
+- Settings stored in `config.py` (`BOOST_DEPTH`, `BOOST_MIN_LEAF`); `run_all.py`
+  stops if the rule picks differently. Also: `window_choice.csv` now rounded to
+  4 decimals (it drifted in the 16th decimal; values unchanged).
+- Who: pre-set rule (LOG #26); Student approved.
+
+**28. MLP early stopping: our own, on holdout log loss (amends LOG #24, #26).**
+- Finding: scikit-learn's `MLPClassifier` early stopping monitors holdout
+  **accuracy**, not log loss, and keeps the best-accuracy weights. Diagnostic
+  (training seasons 2015-16 → 2020-21, internal 10% holdout only): the accuracy
+  rule stopped at epochs 6–93, while holdout log loss was lowest at epochs
+  22–53 and rose again afterwards (1.00–1.06 by epoch 300). First grid with
+  the accuracy rule: jumpy curve (4 units 0.989, 8 units 0.958, 16 units
+  0.966), penalty almost irrelevant: under-trained networks.
+- Decision: train one epoch at a time on a random, result-stratified 90% of
+  the training matches; score log loss on the other 10%; stop after 10
+  epochs without improvement; keep the best-epoch weights. Same grid, same
+  selection rule, same 5 seeds (each with its own holdout). The grid is
+  re-run once; no further variants.
+- Options: (a) keep the accuracy rule; (b) own early stopping on log loss,
+  random 10% holdout; (c) hold out the last training season, then refit on
+  all for the chosen epochs; (d) no early stopping, L2 penalty only.
+- Who: Agent → Student (chose b). Found by the agent from the jumpy
+  validation curve before Part 2 results were reported.
+
+**29. MLP grid widened once: hidden layers (1) and (2) added.**
+- With log-loss early stopping (LOG #28) the first grid's best was (4) units,
+  penalty 1 (0.9534), on the edge (smallest layer size). Smaller networks were
+  better at every penalty. Added (1) and (2) × the same 4 penalties
+  (8 combinations). A network with no hidden layer is the logistic regression
+  (0.9514), so (1) is the natural limit; no second widening is possible.
+- Options: (a) add (1) and (2); (b) add (2) only; (c) do not widen.
+- Who: Agent → Student (chose a).
+
+**30. MLP result: 2 hidden units, L2 penalty 0.1, 5 seeds averaged (by the LOG #26 rule).**
+- Validation curve (after LOG #28, #29): lowest (2) / 0.001 = 0.9525; chosen
+  the simplest within 0.001: (2) / 0.1 = 0.9528. Not on an edge ((1) is
+  worse, best 0.9555). Simplest networks do best, as with boosting.
+- Comparisons (paired bootstrap, 95% CI): MLP minus LR +0.0014 [−0.0057,
+  +0.0087] (no meaningful difference); minus boosting −0.0088 [−0.0173,
+  −0.0005]; minus Elo rule −0.0145 [−0.0231, −0.0055]; minus Pinnacle
+  +0.0200 [+0.0096, +0.0302] (no "too good to be true" flag).
+- Checks: train vs validation gap −0.001 / +0.004 / −0.043 (no overfitting);
+  best epochs mostly 68–185, some seeds 388–749 (flat holdout loss); label
+  shuffle → baseline.
+- Limitation (to report): seed sensitivity. Other 5-seed sets give 0.9502,
+  0.9577, 0.9592 (spread 0.009, vs 0.002 for boosting), larger than most
+  gaps in the grid, so the choice among small networks is partly luck. The
+  conclusion (MLP ≈ LR) does not depend on it.
+- Trade-offs: ties LR; low interpretability; low overfitting risk; poor
+  stability; higher effort (own early stopping, ~6 min of tuning).
+- Not done: more seeds (e.g. 20) and a re-run of the grid (offered; would be
+  re-tuning after seeing results).
+- `run_all.py` now takes ~8–14 min; handling raised in Part 5.
+- Who: pre-set rule (LOG #26); Student approved.
+
+**31. Dixon-Coles result: ξ = 0.002 per day (half-life 347 days); two setting changes.**
+- ξ grid (mean walk-forward log loss): 0 → 0.9672, 0.001 → 0.9624,
+  **0.002 → 0.9616**, 0.003 → 0.9620, 0.005 → 0.9640 (interior). Penalty
+  sensitivity: 1.5 / 3 / 6 matches' worth → 0.9624 / 0.9616 / 0.9616.
+- Comparisons (paired bootstrap, 95% CI): minus LR +0.0102 [−0.0035, +0.0240];
+  minus boosting −0.0000 [−0.0148, +0.0149]; minus MLP +0.0088 [−0.0049,
+  +0.0223]; minus Elo rule −0.0057 [−0.0193, +0.0087]; minus Pinnacle +0.0288
+  [+0.0179, +0.0397] (no "too good to be true" flag). Accuracy 54.8%.
+- Checks: fitted home advantage 0.12–0.21 (log scale), ρ −0.04 to +0.03, Man
+  City / Arsenal / Liverpool strongest; calibration close to LR; tests for no
+  look-ahead, a planted leak, score shuffle, spells and promoted-team starting
+  values. 2022-23 is its weak season (1.0074 vs Elo rule 0.9707): the agent
+  first suspected the promoted-team rule, but over three seasons DC is slightly
+  better than Elo for promoted teams in weeks 1–10 (−0.058 [−0.116, +0.005]);
+  the losses come from teams whose level changed (Newcastle, Chelsea,
+  Brentford, Leicester, Liverpool): with a ~1-year half-life it reacts slower
+  than Elo K = 50.
+- Train vs validation (−0.019 / +0.033 / −0.066) is not a clean overfitting
+  measure for a time-weighted model (past matches scored with current strengths).
+- Setting changes (vs LOG #25): (1) scoreline grid 10–10 → 15–15: the agent's
+  claim that mass beyond 10 goals is negligible was wrong (0.06% for ~3.3
+  expected goals); now stop if more than 1e-4 lies beyond 15, rows renormalised.
+  (2) A fit counts as converged if its largest gradient is below 0.01.
+- Trade-offs: ties boosting and the Elo rule, behind LR/MLP on average (not
+  significant); most interpretable (attack/defence, home advantage, scores);
+  low overfitting risk; uses only scorelines; slow to react to changes in
+  level; highest effort.
+- Hand-check offered (Burnley v Man City, 11 Aug 2023, `dc_hand_check.csv`);
+  the student chose to skip it. The agent verified λ, ν and P(0-0) by hand.
+- Who: ξ by the pre-set rule (lowest log loss, LOG #25); setting changes Agent
+  → Student; Student approved.
+
+**32. Early-season test (LOG #22): form × share interaction in logistic regression.**
+- Share = fraction of a team's last N (= 10) league matches played this season,
+  min(match number − 1, N) / N (known before kickoff). Six columns: home and
+  away share, and share × points form, share × goal-difference form for each team.
+- Why the interaction: the share alone nearly duplicates `SeasonProgress`
+  (mean share vs progress capped at match 10: r = 0.996; the two teams' shares
+  differ in 1.8% of matches); "trust form less early" needs form × share, which
+  logistic regression cannot build itself, and the chosen boosting (depth 1)
+  and MLP (2 units) are too simple to learn it.
+- Rule: PLAN §6 keep rule on LR (Elo + form + context, N = 10). If kept, the
+  columns go into every model and the boosting and MLP grids are re-run; the
+  agent stops and reports before re-tuning. If dropped, no variants are tried.
+  The test was designed after seeing Layer 1 results (noted as a caution).
+- Options: (1) interaction version in LR; (2) share columns alone, as LOG #22
+  wrote it; (3) no test, recorded as a limitation.
+- Who: Agent → Student (chose 1).
+- Pushback: the student asked for a more concise explanation of the decision.
+
+**33. Early-season columns: dropped (by the PLAN §6 keep rule, LOG #32).**
+- LR Elo + form + context: 0.9514 (0.9598 / 0.9706 / 0.9239); + 6 early-season
+  columns: 0.9525 (0.9577 / 0.9794 / 0.9206). Difference +0.0011 [−0.0028,
+  +0.0050], better in 2 of 3 seasons: fails (higher mean, CI includes 0).
+  Matches with share < 1 (first 10 matches, 303): +0.0073 [−0.0049, +0.0199],
+  so no help even where intended. No variants tried. The early-season weakness
+  of N = 10 (LOG #20) stays a limitation.
+- Kept in `run_all.py` (`early_season_test.csv`); it stops if the result flips.
+- Who: pre-set rule (LOG #32).
+
+**34. Elo K re-check as a model input.**
+- Test K ∈ {10, 20, 30, 40, 50} (H = 75) as the input to LR (Elo + form +
+  context, N = 10). Switch from K = 50 only if the best K beats it with a
+  paired bootstrap interval excluding 0; otherwise keep 50. The Elo-rule
+  baseline keeps K = 50 (tuned for the rule). Motivation: with Elo in LR,
+  recent points get a negative weight (Layer 1 known issue).
+- If K changes, the boosting and MLP inputs change; everything is re-tuned in
+  one full `run_all.py` rebuild at the end of Part 5.
+- Options: (1) test K 10–50 as the LR input; (2) keep K = 50, note as a limitation.
+- Who: Agent → Student (chose 1).
+- Pushback: the student asked how many full reruns the Layer 2 decisions
+  need; the agent answered one at the end of Part 5 (two if a grid's choice
+  changes and `config.py` must be updated).
+
+**35. Elo K as a model input: keep K = 50 (by the LOG #34 rule).**
+- LR (Elo + form + context) mean log loss by Elo K: 10 → 0.9545, 20 → 0.9523,
+  30 → 0.9513, 40 → 0.9511, 50 → 0.9514. Best K 40 minus K 50: −0.0003
+  [−0.0016, +0.0008], includes 0 → keep 50. No re-tuning needed.
+- Correction to the Layer 1 reading (LOG #21): the negative weight on home
+  points form (H − A) shrinks with lower K (−0.52 at K 50, −0.21 at K 10) but
+  stays negative, so Elo over-crediting lucky runs explains it only in part;
+  the rest is most likely overlap with goal difference and shots (r = 0.93).
+- Kept in `run_all.py` (`elo_k_in_model.csv`); it stops if the result flips.
+- Who: pre-set rule (LOG #34); Student approved Part 4.
+
+**36. `run_all.py` runtime: run independent fits in parallel (joblib, 8 cores).**
+- ~15 min, of which ~10 min is the MLP grid (28 settings × 5 seeds × 3
+  seasons, fitted one after another). Parallel fits keep every seed fixed, so
+  numbers must be identical; confirmed by comparing all tables byte for byte
+  before the parallel version replaces the serial one.
+- Options: (1) accept ~15 min; (2) parallel fits; (3) skip tuning by default
+  behind a `--retune` flag (rejected: the default command would no longer
+  rebuild every number).
+- Who: Agent → Student (chose 2).
+
+**37. Layer 3 (Understat team style) skipped; moved to the Optional section.**
+- Risk check (separate scratch environment, project untouched): `soccerdata`
+  2026.43.0 installs on Python 3.13 (~3 min), but its Understat reader fails on
+  the first request (JSON error). Fetched directly, Understat's league pages
+  (`/league/EPL/2023`) return a 27 KB generic page without the embedded match
+  data the scraper reads: the site changed how it serves data. Fixing it would
+  need reverse-engineering or a headless browser, with no guarantee.
+- Why skip: the student has a few hours left; Layers 4–5 are required, Layer 3
+  is not (the brief asks for one complete solution first). xG and style become
+  an untested limitation on the webpage.
+- PLAN updated: Layer 3 text moved to "Optional" (first step there: find a
+  working xG source); Understat marked optional in §5, §13 and Layer 6. If
+  done after Layer 4, results on the test seasons are exploratory.
+- Options: (1) skip Layer 3, go to Layers 4–5; (2) spend ~30 min on another xG
+  route first.
+- Who: Agent → Student (chose 1, and asked to keep Layer 3 as an optional item).
+
+**38. Parallel `run_all.py` confirmed (LOG #36).**
+- Parallelism over grid settings (MLP and Dixon-Coles grids, MLP seed-set
+  check); seed-level parallelism was tried first and gave no speed-up (one slow
+  seed, 758 epochs, dominates). Full run 7.0 min (was 14.8, measured while
+  another download ran); all 23 tables byte-for-byte identical to the serial run.
+- Who: Agent (mechanical, within LOG #36).
+
+**39. Layer 2 Part 5 trimmed for time; three checks moved, none dropped.**
+- Done in Layer 2: combined results table; docstrings (short report); full
+  `run_all.py` rebuild; tests; HANDOFF, PLAN and the Layer 4 starter prompt.
+- Moved to Layer 4: learning curve (PLAN §8; it feeds Layer 4's learning vs
+  irreducible error) and permutation importance (PLAN §6; feature groups are
+  final now that Layer 3 is optional).
+- Moved to Layer 5: the `run_all.py` integration test on a small sample
+  (PLAN §9), next to the clean rebuild.
+- Why: the student has a few hours left; Layers 4–5 are required.
+- Options: (1) required items only, move the checks; (2) also learning curve
+  and permutation importance now; (3) everything now.
+- Who: Agent → Student (chose 1; docstrings kept, with a short report).
+- Pushback: the student asked what made the wrap-up item slow and whether to
+  skip docstrings; the agent explained that HANDOFF is most of it and the
+  docstrings take ~5 min, and suggested the final whole-project docstring
+  pass as the item to cut if time runs short.

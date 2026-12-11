@@ -1,0 +1,3 @@
+comparison,matches,mean_diff,ci_low,ci_high,includes_zero,seasons_better
++ early-season columns minus LR full,1140,0.0011,-0.0028,0.005,True,2.0
+"same, matches with share < 1",303,0.0073,-0.0049,0.0199,True,

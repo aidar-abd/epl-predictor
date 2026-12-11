@@ -1,0 +1,6 @@
+comparison,mean_diff,ci_low,ci_high,includes_zero,seasons_better
+Dixon-Coles minus LR full N=10,0.0102,-0.0035,0.024,True,1
+Dixon-Coles minus Boosting,-0.0,-0.0148,0.0149,True,2
+Dixon-Coles minus MLP,0.0088,-0.0049,0.0223,True,1
+Dixon-Coles minus Elo rule,-0.0057,-0.0193,0.0087,True,2
+Dixon-Coles minus Pinnacle closing,0.0288,0.0179,0.0397,False,0

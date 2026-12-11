@@ -1,4 +1,4 @@
-"""Metrics, walk-forward validation and the paired bootstrap.
+"""Metrics, walk-forward validation, the paired bootstrap and tuning.
 
 Probabilities are always an (n, 3) array in the order home, draw, away.
 """
@@ -7,6 +7,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from joblib import Parallel, delayed
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from config import N_BOOTSTRAP, RANDOM_SEED, TRAIN_SEASONS, VALIDATION_SEASONS  # noqa: E402
@@ -243,3 +244,65 @@ def paired_bootstrap(loss_a, loss_b, n_boot: int = N_BOOTSTRAP, seed: int = RAND
     lo, hi = np.percentile(means, [tail, 100 - tail])
     return {"mean_diff": float(diff.mean()), "ci_low": float(lo), "ci_high": float(hi),
             "includes_zero": bool(lo <= 0 <= hi)}
+
+
+def validation_curve(df: pd.DataFrame, make_predictor, settings: list[dict],
+                     score_seasons=VALIDATION_SEASONS, n_jobs: int = 1) -> pd.DataFrame:
+    """Score every setting of a model with walk-forward validation.
+
+    Args:
+        df (pandas.DataFrame): Matches with features, ``Season``,
+            ``Date``, ``HomeTeam``, ``AwayTeam`` and ``FTR``.
+        make_predictor (Callable[..., Callable]): Takes one setting's
+            values as keyword arguments and returns a walk-forward
+            predictor.
+        settings (list[dict]): Settings to try, each a dict of keyword
+            arguments for ``make_predictor``.
+        score_seasons (Iterable[int]): Start years of the seasons to
+            score.
+        n_jobs (int): Settings scored in parallel (joblib; -1 = all
+            cores). Results do not depend on it.
+
+    Returns:
+        pandas.DataFrame: One row per setting, in the given order: the
+        setting's values, ``ll_<season>`` for each scored season and
+        ``log_loss`` (unweighted mean over seasons).
+
+    Raises:
+        ValueError: A scored season has no matches, or a predictor
+            returns invalid probabilities.
+    """
+    summaries = Parallel(n_jobs=n_jobs)(
+        delayed(walk_forward)(df, make_predictor(**setting), score_seasons) for setting in settings)
+    rows = []
+    for setting, (summary, _) in zip(settings, summaries):
+        s = summary.set_index("season")["log_loss"]
+        rows.append({**setting, **{f"ll_{y}": s.loc[y] for y in score_seasons}, "log_loss": s.loc["mean"]})
+    return pd.DataFrame(rows)
+
+
+def choose_simplest(curve: pd.DataFrame, simplicity_key, margin: float = 0.001) -> dict:
+    """Pick the simplest setting within a margin of the best (LOG #26).
+
+    Args:
+        curve (pandas.DataFrame): Output of ``validation_curve``.
+        simplicity_key (Callable[[dict], Any]): Sort key for one row as
+            a dict; smaller means simpler.
+        margin (float): Largest log loss above the lowest that still
+            counts as a tie.
+
+    Returns:
+        dict: ``chosen``, the simplest row within ``margin`` of the
+        lowest log loss, and ``lowest``, the row with the lowest log
+        loss; each a dict of column values.
+
+    Raises:
+        ValueError: ``curve`` is empty.
+    """
+    if curve.empty:
+        raise ValueError("no settings to choose from")
+    best = curve["log_loss"].min()
+    ranked = sorted(curve.to_dict("records"), key=simplicity_key)
+    chosen = next(r for r in ranked if r["log_loss"] <= best + margin)
+    lowest = curve.loc[curve["log_loss"].idxmin()].to_dict()
+    return {"chosen": chosen, "lowest": lowest}

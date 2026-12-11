@@ -9,7 +9,8 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from config import FOOTBALL_DATA_DIR, LEAGUE, season_code  # noqa: E402
 from features import (  # noqa: E402
-    FORM_COLUMNS, build_features, padded_form, promoted_fallback, team_match_table,
+    EARLY_COLUMNS, FORM_COLUMNS, build_features, early_season_features, padded_form,
+    promoted_fallback, team_match_table,
 )
 from load_data import load_matches  # noqa: E402
 
@@ -204,6 +205,19 @@ def test_student_hand_check_burnley_form_2016(real):
     assert build_features(real, 5).loc[i, "AwayPts"] == pytest.approx(1.216)
 
 
+def test_early_season_share_and_interactions():
+    """LOG #32: share = min(match number - 1, n) / n; interactions = form x share."""
+    df = toy({2015: [("A", "B", 2, 0, 0), ("C", "A", 1, 1, 7), ("A", "C", 0, 3, 14), ("B", "A", 2, 2, 21)]})
+    f = build_features(df, 2, first_season=None)
+    e = early_season_features(df, f, 2)
+    assert list(e.columns) == EARLY_COLUMNS
+    assert e["HomeShare"].tolist() == [0.0, 0.0, 1.0, 0.5]   # A, C, A (3rd match), B (2nd match)
+    assert e["AwayShare"].tolist() == [0.0, 0.5, 0.5, 1.0]   # B, A (2nd), C (2nd), A (4th)
+    assert e["HomePtsXShare"].to_numpy() == pytest.approx((f["HomePts"] * e["HomeShare"]).to_numpy(), nan_ok=True)
+    assert e["AwayGDXShare"].to_numpy() == pytest.approx((f["AwayGD"] * e["AwayShare"]).to_numpy(), nan_ok=True)
+    assert e.loc[2, "HomePtsXShare"] == pytest.approx(f.loc[2, "HomePts"])  # share 1: form unchanged
+
+
 # ---------- no look-ahead and the planted bug ----------
 
 STAT_COLS = ["FTHG", "FTAG", "HS", "AS", "HST", "AST"]
@@ -229,6 +243,8 @@ def test_changing_current_and_future_matches_does_not_change_features(real, n):
     sub = real[real.Season.between(2013, 2016)]
     cut = int(np.flatnonzero(sub.Season.to_numpy() == 2015)[150])
     assert lookahead_violations(lambda d: build_features(d, n, first_season=None), sub, cut) == 0
+    early = lambda d: early_season_features(d, build_features(d, n, first_season=None), n)  # noqa: E731
+    assert lookahead_violations(early, sub, cut) == 0
     # Building from only the matches up to the cut gives identical features.
     full = build_features(sub, n, first_season=None).iloc[:cut]
     alone = build_features(sub.iloc[:cut], n, first_season=None)

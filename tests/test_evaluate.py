@@ -9,8 +9,8 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from config import TEST_SEASONS  # noqa: E402
 from evaluate import (  # noqa: E402
-    accuracy, check_probs, log_loss, match_log_loss, paired_bootstrap, skill_score,
-    walk_forward, walk_forward_splits,
+    accuracy, check_probs, choose_simplest, log_loss, match_log_loss, paired_bootstrap,
+    skill_score, validation_curve, walk_forward, walk_forward_splits,
 )
 
 
@@ -144,3 +144,32 @@ def test_bootstrap_rejects_bad_input():
         paired_bootstrap([1.0, 2.0], [1.0])
     with pytest.raises(ValueError, match="finite"):
         paired_bootstrap([np.inf, 1.0], [1.0, 1.0])
+
+
+# ---------- validation curve and the LOG #26 selection rule ----------
+
+def test_validation_curve_known_answer():
+    """Constant predictions: each season has results H, D, A, H, so its log loss is
+    (2 * -ln pH - ln pD - ln pA) / 4, computed here by hand."""
+    def make(ph):
+        rest = (1 - ph) / 2
+        return lambda tr, sc: np.tile([ph, rest, rest], (len(sc), 1))
+
+    curve = validation_curve(toy_matches(), make, [{"ph": 0.5}, {"ph": 0.4}])
+    for ph, row in zip([0.5, 0.4], curve.itertuples()):
+        rest = (1 - ph) / 2
+        expected = (-2 * math.log(ph) - 2 * math.log(rest)) / 4
+        assert row.ph == ph
+        assert [row.ll_2021, row.ll_2022, row.ll_2023, row.log_loss] == pytest.approx([expected] * 4)
+
+
+def test_choose_simplest_applies_the_tie_break():
+    curve = pd.DataFrame({"depth": [1, 2, 3], "log_loss": [0.9608, 0.9600, 0.9590]})
+    key = lambda r: r["depth"]  # noqa: E731
+    # Best is depth 3 (0.9590); depth 2 is within 0.001, depth 1 is not.
+    assert choose_simplest(curve, key)["chosen"]["depth"] == 2
+    assert choose_simplest(curve, key)["lowest"]["depth"] == 3
+    assert choose_simplest(curve, key, margin=0.0)["chosen"]["depth"] == 3
+    assert choose_simplest(curve, key, margin=0.002)["chosen"]["depth"] == 1
+    with pytest.raises(ValueError, match="no settings"):
+        choose_simplest(curve.iloc[0:0], key)

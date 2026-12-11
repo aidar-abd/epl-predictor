@@ -1,6 +1,7 @@
 """Form and context features, built only from matches before kickoff.
 
-Rules: LOG #6, #10 (form, promoted padding), #14-#16 (context, stats).
+Rules: LOG #6, #10 (form, promoted padding), #14-#16 (context, stats),
+#32 (early-season columns, tested and dropped, LOG #33).
 """
 import sys
 from pathlib import Path
@@ -224,3 +225,33 @@ def build_features(df: pd.DataFrame, n: int,
 FORM_COLUMNS = [f"{side}{s}" for s in FORM_STATS for side in ("Home", "Away")]
 CONTEXT_COLUMNS = ["HomeRest", "AwayRest", "HomePromoted", "AwayPromoted", "SeasonProgress"]
 ELO_COLUMNS = ["EloHome", "EloAway", "EloDiff"]
+
+EARLY_COLUMNS = ["HomeShare", "AwayShare", "HomePtsXShare", "AwayPtsXShare", "HomeGDXShare", "AwayGDXShare"]
+
+
+def early_season_features(df: pd.DataFrame, features: pd.DataFrame, n: int) -> pd.DataFrame:
+    """Build the early-season columns: share and form x share (LOG #32).
+
+    A team's share is the fraction of its last ``n`` league matches
+    played this season: min(match number - 1, n) / n.
+
+    Args:
+        df (pandas.DataFrame): Matches, as for ``team_match_table``.
+        features (pandas.DataFrame): Output of ``build_features`` for
+            ``df`` with the same ``n``; needs ``HomePts``, ``AwayPts``,
+            ``HomeGD`` and ``AwayGD``.
+        n (int): Form window (matches).
+
+    Returns:
+        pandas.DataFrame: Same index as ``df``, columns
+        ``EARLY_COLUMNS``; missing wherever the form value is missing.
+    """
+    long = team_match_table(df)
+    share = (np.minimum(long["MatchNo"] - 1, n) / n).to_numpy()
+    side = pd.DataFrame({"MatchId": long["MatchId"], "IsHome": long["IsHome"], "Share": share})
+    side = side.pivot(index="MatchId", columns="IsHome", values="Share").loc[df.index]
+    out = pd.DataFrame({"HomeShare": side[True], "AwayShare": side[False]}, index=df.index)
+    for stat in ["Pts", "GD"]:
+        out[f"Home{stat}XShare"] = features[f"Home{stat}"] * out["HomeShare"]
+        out[f"Away{stat}XShare"] = features[f"Away{stat}"] * out["AwayShare"]
+    return out[EARLY_COLUMNS]

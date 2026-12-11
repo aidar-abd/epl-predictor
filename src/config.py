@@ -27,8 +27,20 @@ ELO_K = 50  # chosen on walk-forward validation (LOG #13)
 ELO_H = 75
 WINDOW_CANDIDATES = [5, 10]  # rolling window, chosen by the LOG #8 rule
 
+# Gradient boosting, chosen on walk-forward by the LOG #26 rule (LOG #27)
+BOOST_DEPTH = 1
+BOOST_MIN_LEAF = 50
+
+# Small neural network, chosen on walk-forward by the LOG #26 rule (LOG #30)
+MLP_LAYERS = (2,)
+MLP_ALPHA = 0.1
+
+# Dixon-Coles time decay per day, chosen on walk-forward (LOG #25, #31)
+DC_XI = 0.002
+
 RANDOM_SEED = 2026  # fixed seed for every random step (bootstrap, models)
 N_BOOTSTRAP = 2000  # resamples for bootstrap confidence intervals
+N_JOBS = -1  # parallel processes for independent fits (-1: all cores); results do not depend on it
 
 FOOTBALL_DATA_URL = "https://www.football-data.co.uk/mmz4281/{code}/{league}.csv"
 FOOTBALL_DATA_NOTES_URL = "https://www.football-data.co.uk/notes.txt"

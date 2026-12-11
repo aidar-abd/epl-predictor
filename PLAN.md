@@ -75,7 +75,7 @@ items come after it.
 | Source | What it gives | Seasons | Cost |
 |---|---|---|---|
 | football-data.co.uk (`E0.csv` per season) | Date, teams, result, goals, shots, corners, bookmaker odds | 2010-11 → 2026-27 (current season updated weekly) | Free CSV download |
-| Understat (via the `soccerdata` Python package) | Per-match xG, PPDA, deep completions for both teams | 2014-15 → 2026-27 | Free, scraped |
+| Understat (via the `soccerdata` Python package) — **optional, not used** (scrape failed, LOG #37) | Per-match xG, PPDA, deep completions for both teams | 2014-15 → 2026-27 | Free, scraped |
 | Fantasy Premier League API (`/api/fixtures/`, `/api/bootstrap-static/`) | Current-season fixtures, kickoff times and final scores | 2026-27 | Free, no key |
 
 **Terms:**
@@ -222,7 +222,7 @@ seasons stay unseen. Not part of `run_all.py`.
    A first look, not a model.
 8. **What stands out:** a short list of observations to guide feature choices.
 
-**Part B — Understat (start of Layer 3)**
+**Part B — Understat (optional, LOG #37)**
 9. **Coverage and join:** matches per season, join success rate, team-name
    mismatches found.
 10. **Style landscape:** each team-season plotted by PPDA (pressing) and xG
@@ -274,7 +274,7 @@ Decisions LOG #7–22. See `HANDOFF.md`.
 - **Dixon-Coles:** a standard football statistics model. It estimates each
   team's attack and defense strength, predicts the goals each team will score,
   and turns those into win/draw/loss probabilities. Good at draws.
-- **Gradient boosting** (LightGBM or XGBoost): many small decision trees, each
+- **Gradient boosting** (scikit-learn `HistGradientBoostingClassifier`, LOG #23): many small decision trees, each
   one fixing the errors of the previous ones. Can learn combinations of features.
 - **Small neural network (MLP, multilayer perceptron):** 1–2 small hidden
   layers. Uses **early stopping** (training stops when validation results stop
@@ -285,29 +285,25 @@ Decisions LOG #7–22. See `HANDOFF.md`.
   at least one alternative.
 
 **Done when:** every model has a walk-forward score, and the overfitting checks
-(§8) have been run.
+(§8) have been run. (Learning curve moved to Layer 4, LOG #39.)
 
-### Layer 3 — Team style (Understat)
-- Scrape Understat once with `soccerdata`; save it to `data/raw/`.
-  This is the first step of Layer 3; the exploration notebook Part B follows
-  directly after the join (LOG #4).
-- Join it to football-data on date + home team + away team, using a
-  team-name mapping table.
-  Checks: every match finds exactly one match, and the goals agree.
-- Exploration notebook, Part B.
-- **Rolling style features** (groups 3 and 4), for both teams.
-- Promoted teams (no Understat history) get league-average values until they
-  have played 5 matches.
-- **Feature-set comparison** continues: + xG → + PPDA and deep completions.
-  This shows whether style adds information, or only xG does.
-- **Style matchups (built in):** each match row holds both teams' style
-  features, so gradient boosting and the MLP can learn style interactions on
-  their own (an **interaction** is when the effect of one feature depends on
-  another, for example pressing matters more against a team that is weak
-  under pressure).
+**Status (2026-12-10):** complete. 109 tests pass. Walk-forward log loss: logistic
+regression 0.9514 (best), MLP 0.9528 (tie with LR), gradient boosting 0.9616,
+Dixon-Coles 0.9616, Elo rule 0.9673, Pinnacle 0.9328; no model beats the
+bookmakers. Early-season columns dropped; Elo K = 50 kept. Layer 3 moved to
+Optional. Decisions LOG #23–39. See `HANDOFF.md`.
+
+### Layer 3 — Team style (Understat): moved to Optional (LOG #37)
+Skipped for now and moved to "Optional" below. On 2026-12-10 the Understat
+scrape failed at the source: `soccerdata` 2026.43.0 installs, but Understat's
+pages no longer contain the embedded match data it reads. The project goes
+from Layer 2 straight to Layers 4 and 5; xG and style are reported as an
+untested limitation. Layer numbers are kept so earlier LOG entries still match.
 
 ### Layer 4 — Final test and error analysis
 - Freeze all choices (log them), then run **once** on the test set.
+- Before the test (moved from Layer 2, LOG #39), on walk-forward validation only:
+  **learning curve** (§8) and **permutation importance** (§6).
 - Learning error vs. irreducible error (§8).
 - **Error analysis:**
   - errors by group: season, promoted vs. established teams, big vs. small clubs;
@@ -317,6 +313,8 @@ Decisions LOG #7–22. See `HANDOFF.md`.
 ### Layer 5 — Webpage, README, deployment
 - Main report page built from a template (§10), README, clean rebuild, publish,
   and check the URLs in an incognito window.
+- `run_all.py` integration test on a small sample (§9), moved from Layer 2
+  (LOG #39).
 
 ### Layer 6 — "This season" page (live predictions)
 **Goal:** show predictions for upcoming matches, and how past predictions this
@@ -329,7 +327,7 @@ season compared with the real results.
 2. **Fetch current data** (`src/live.py`):
    - fixtures, kickoff times and scores from the FPL API;
    - match statistics and closing odds from football-data's `2627/E0.csv`;
-   - style data from Understat.
+   - style data from Understat (only if the optional style layer is done).
 3. **Predict upcoming matches** (the next gameweek) using only matches already played.
 4. **Prediction log** (`data/live/predictions_log.csv`): every prediction is
    saved with the time it was made, the model version and the kickoff time.
@@ -363,6 +361,28 @@ season compared with the real results.
 2026-27 match, and the tests in §9 pass.
 
 ### Optional (only if time allows)
+- **Team style (Understat), former Layer 3** (LOG #37). First step: find a
+  working xG source (the `soccerdata` Understat reader failed, 2026-12-10).
+  Then, as planned:
+  - Scrape Understat once with `soccerdata`; save it to `data/raw/`.
+    This is the first step of Layer 3; the exploration notebook Part B follows
+    directly after the join (LOG #4).
+  - Join it to football-data on date + home team + away team, using a
+    team-name mapping table.
+    Checks: every match finds exactly one match, and the goals agree.
+  - Exploration notebook, Part B.
+  - **Rolling style features** (groups 3 and 4), for both teams.
+  - Promoted teams (no Understat history) get league-average values until they
+    have played 5 matches.
+  - **Feature-set comparison** continues: + xG → + PPDA and deep completions.
+    This shows whether style adds information, or only xG does.
+  - **Style matchups (built in):** each match row holds both teams' style
+    features, so gradient boosting and the MLP can learn style interactions on
+    their own (an **interaction** is when the effect of one feature depends on
+    another, for example pressing matters more against a team that is weak
+    under pressure).
+  If added after Layer 4, the test seasons have already been opened, so any
+  result on them is exploratory, not a clean test (say so on the webpage).
 - **Explicit style matchups:** hand-built features that combine both teams,
   for example home PPDA minus away PPDA (difference in pressing), or home xG for
   × away xG against (attack meets defense). Mainly helps logistic regression,
@@ -593,14 +613,17 @@ epl-predictor/
 
 ## 13. Open decisions (for me)
 
-- [ ] Gradient boosting library: LightGBM or XGBoost.
-- [ ] Neural network library: scikit-learn `MLPClassifier` (simpler) or PyTorch.
+- [x] Gradient boosting library: scikit-learn `HistGradientBoostingClassifier`
+      (no new dependency), LOG #23.
+- [x] Neural network library: scikit-learn `MLPClassifier`, LOG #24.
+- [x] Dixon-Coles: own code; time weighting ξ tuned on walk-forward, weekly
+      refit, promoted teams start at the relegated average, small fixed
+      penalty, LOG #25.
 - [x] Rolling window for form and style: **10 matches** (LOG #8 rule, LOG #20).
-- [ ] Early-season test: "share of the last N matches played this season"
-      as a feature (LOG #22), Layer 2.
-- [ ] Elo K re-check inside a model (K = 50 was tuned for the Elo rule alone;
-      see `HANDOFF.md`, known issues), Layer 2.
-- [ ] Understat data in the repo: the brief asks for the evaluation data in the
+- [x] Early-season test: form × share in LR, **dropped** (LOG #32, #33).
+- [x] Elo K re-check inside a model: **K = 50 kept** (LOG #34, #35).
+- [x] Layer 3 (Understat): skipped, moved to Optional (LOG #37).
+- [ ] (Only if the optional style layer is done, LOG #37.) Understat data in the repo: the brief asks for the evaluation data in the
       submission, so at least the match-level table used for evaluation must be
       included. Decide between the raw scraped files and only the processed
       feature table, after checking Understat's terms of use.
