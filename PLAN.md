@@ -329,6 +329,16 @@ notes), heatmap, calibration, draw recall 0%. Decisions LOG #40–44. See `HANDO
   `permutation_importance.csv`, `error_heatmap_summary.csv`, `big_clubs.csv`, and
   figures `outputs/figures/{learning_curve,calibration_lr,error_heatmap}.png`.
 
+**Status (2026-12-10):** complete (approved by the student); publishing is the
+student's step. 137 tests pass. `src/build_site.py` fills `site/template.html`
+with `string.Template` and writes `docs/` for GitHub Pages (LOG #45); the build
+stops on any missing, non-finite or unused value. Full PLAN §10 page with one
+new figure, a test-results dot plot with paired CIs in the subtitle (LOG #46,
+#48). `run_all.py` now also builds the page. README written; `joblib` and
+`scipy` pinned (LOG #47, #49). Integration test = fast pipeline test on a
+4-season sample (LOG #47). Clean rebuild in a fresh venv: all 40 tables and 4
+figures byte-identical, page identical, 137 tests pass. See `HANDOFF.md`.
+
 ### Layer 6 — "This season" page (live predictions)
 **Goal:** show predictions for upcoming matches, and how past predictions this
 season compared with the real results.
@@ -361,7 +371,7 @@ season compared with the real results.
    - Simple version: I run it by hand before each gameweek.
    - Optional automation: a **GitHub Actions** workflow (GitHub's free tool for
      running a script on a schedule) runs it daily and commits the result;
-     Netlify then republishes the site automatically.
+     GitHub Pages then republishes the site automatically (LOG #45).
 8. **Error handling:**
    - A source is down → keep the last good data, show "last updated" on the page,
      and do not overwrite the log.
@@ -509,7 +519,9 @@ Tests use **pytest** (a Python tool that runs test functions automatically).
   adds up to 1.
 - **Planted bug:** deliberately add a leak (the same match's shots as a
   feature) and confirm the tests catch it.
-- **Integration test:** `run_all.py` runs end to end on a small two-season sample.
+- **Integration test:** the pipeline (load → Elo → features → walk-forward →
+  results → figure) runs end to end on a small sample (2016-17 to 2019-20);
+  the full `run_all.py` is covered by the clean rebuild (LOG #47).
 - **Live tests** (with saved sample API responses, so tests do not need the internet):
   - the prediction log is append-only: running the update twice does not change
     old rows;
@@ -558,7 +570,8 @@ tests, clean rebuild.
 - Built by Python from templates, so no number is typed by hand. The build
   stops if a value is missing.
 - Readable on a phone; checked with screenshots at desktop and phone width.
-- Hosted on Netlify (as in HW3) and tested in an incognito window.
+- Built with `string.Template` (templates in `site/`, output in `docs/`); hosted
+  on GitHub Pages from `docs/` (LOG #45) and tested in an incognito window.
 
 ---
 
@@ -656,11 +669,11 @@ epl-predictor/
 - [ ] Public webpage URL (both pages), checked in an incognito window
 - [ ] Source code and project files (public GitHub repo), including the
       evaluation data, test cases and README with reproduction steps
-- [ ] `run_all.py` recreates every number and figure in the main report
+- [x] `run_all.py` recreates every number and figure in the main report
 - [ ] `update_live.py` runs cleanly and the prediction log is append-only
-- [ ] All tests pass after a clean rebuild
-- [ ] Test set used once; the result is logged
-- [ ] No API keys or secrets in the repo
+- [x] All tests pass after a clean rebuild
+- [x] Test set used once; the result is logged
+- [x] No API keys or secrets in the repo
 - [ ] Reflection report (1–2 page Google Doc), written by me, with at least
       one evaluation pushback
 

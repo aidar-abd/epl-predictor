@@ -25,7 +25,7 @@ from elo import compute_elo, predict_elo_rule  # noqa: E402
 from evaluate import (  # noqa: E402
     accuracy, log_loss, match_log_loss, paired_bootstrap, skill_score, walk_forward, walk_forward_splits,
 )
-from figures import calibration_figure, error_heatmap_figure, learning_curve_figure  # noqa: E402
+from figures import calibration_figure, error_heatmap_figure, learning_curve_figure, results_figure  # noqa: E402
 from features import CONTEXT_COLUMNS, ELO_COLUMNS, FORM_COLUMNS, build_features  # noqa: E402
 from load_data import load_matches  # noqa: E402
 from models import (  # noqa: E402
@@ -239,7 +239,7 @@ def run_test(df_all, data_all):
         Pinnacle subset, with a ``"Pinnacle closing"`` entry. Also
         writes ``test_results``, ``test_results_pinnacle_subset``,
         ``test_comparisons``, ``logreg_train_vs_test`` and
-        ``test_predictions`` CSVs.
+        ``test_predictions`` CSVs, and the ``test_results`` figure.
 
     Raises:
         RuntimeError: Models scored different numbers of matches, or a
@@ -277,6 +277,7 @@ def run_test(df_all, data_all):
     comps = pd.DataFrame(bootstrap_rows(per_match, TEST_COMPARISONS) + bootstrap_rows(subset, SUBSET_COMPARISONS))
     comps.round(4).to_csv(TABLES / "test_comparisons.csv", index=False)
     print(comps.round(4).to_string(index=False))
+    results_figure(table.round(4), comps.round(4), FIGURES / "test_results.png")
 
     flagged = too_good(table, "Average closing") + too_good(sub_table, PINNACLE)
     if flagged:

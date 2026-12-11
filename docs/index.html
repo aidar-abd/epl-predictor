@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Predicting Premier League results: a model vs the bookmakers</title>
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #191919; background: #fff;
+         line-height: 1.55; margin: 0; }
+  main { max-width: 860px; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+  h1 { font-size: 1.7rem; line-height: 1.25; margin-bottom: 0.3rem; }
+  h2 { font-size: 1.25rem; margin-top: 2.4rem; border-top: 1px solid #e6e6e6; padding-top: 1.2rem; }
+  h3 { font-size: 1.05rem; margin-top: 1.6rem; }
+  .lead { color: #444; font-size: 1.05rem; }
+  .key { background: #f4f8fd; border-left: 4px solid #257de0; padding: 0.8rem 1rem; margin: 1.2rem 0; }
+  .key p { margin: 0.3rem 0; }
+  .muted, caption, .note { color: #666; font-size: 0.9rem; }
+  .table-wrap { overflow-x: auto; margin: 0.8rem 0; }
+  table { border-collapse: collapse; font-size: 0.9rem; min-width: 100%; }
+  caption { text-align: left; padding-bottom: 0.3rem; }
+  th, td { padding: 0.35rem 0.6rem; border-bottom: 1px solid #e6e6e6; text-align: right; vertical-align: top; }
+  th:first-child, td:first-child { text-align: left; }
+  th { font-weight: 600; background: #fafafa; }
+  figure { margin: 1rem 0; }
+  img { max-width: 100%; height: auto; }
+  figcaption { color: #666; font-size: 0.9rem; }
+  a { color: #1757ac; }
+  ul { padding-left: 1.2rem; }
+  li { margin: 0.25rem 0; }
+  nav { font-size: 0.9rem; }
+  nav a { margin-right: 0.6rem; white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Predicting Premier League results: a machine-learning model vs the bookmakers</h1>
+<p class="lead">A model that gives home-win, draw and away-win probabilities for a Premier League match before
+kickoff, tested on two full seasons it never saw (2024-25 and 2025-26, 760 matches).</p>
+
+<div class="key">
+  <p><strong>Result in one line.</strong> On the test seasons the model (logistic regression) scored a log loss of
+  <strong>1.0100</strong>, better than knowing nothing about the teams (1.0824) but about the same as a
+  simple rating rule (1.0108) and clearly worse than the bookmakers' closing odds (<strong>0.9893</strong>).</p>
+  <p class="muted">Log loss measures how much probability a forecast gave to what actually happened; lower is
+  better.</p>
+</div>
+
+<nav>
+  <a href="#problem">Problem</a> <a href="#data">Data</a> <a href="#features">Features</a>
+  <a href="#models">Models</a> <a href="#results">Results</a> <a href="#findings">Findings</a>
+  <a href="#fails">Where it fails</a> <a href="#errors">Error handling</a> <a href="#limits">Limitations</a>
+  <a href="#code">Code</a>
+</nav>
+
+<h2 id="problem">1. The problem and who it helps</h2>
+<p>Before a match, what are the chances of a home win, a draw and an away win? Fans, journalists, fantasy-football
+players and analysts all want honest probabilities, not just a pick. A good forecast says "60% home win" and is
+right about 60% of the time when it says so.</p>
+
+<h2>2. Why machine learning</h2>
+<p><strong>It can be done without AI.</strong> Two simple rules work: use the historical shares of home wins, draws
+and away wins (the same answer for every match), or use an <em>Elo rating</em> (a team strength score that goes up
+after wins and down after losses) and turn the rating gap into probabilities with a fixed rule. Both are
+included here as baselines.</p>
+<p><strong>Why ML could improve on them.</strong> Many signals matter at once: team strength, recent form, shots,
+goals, rest days, newly promoted teams. A model can learn from past matches how much weight each signal deserves and
+turn them into calibrated probabilities. Whether that actually helps is tested below; in this project, the honest
+answer is "only a little".</p>
+
+<h2>3. Input, output and labels</h2>
+<ul>
+  <li><strong>Input:</strong> 20 numbers per match, all computed only from matches played
+  <em>before</em> kickoff: Elo ratings, average points, goal difference, shots and shots on target over each team's
+  last 10 matches, rest days, promoted-team flags and how far the season has progressed.</li>
+  <li><strong>Output:</strong> three probabilities (home win, draw, away win) that add up to 1.</li>
+  <li><strong>Labels:</strong> the actual full-time result of each past match (home win, draw or away win).</li>
+</ul>
+
+<h2 id="data">4. Data</h2>
+<ul>
+  <li><strong>Source:</strong> <a href="https://www.football-data.co.uk/englandm.php">football-data.co.uk</a>
+ : results, match statistics (shots, shots on target) and bookmakers' closing odds for every
+  Premier League match. Column meanings: <a href="https://www.football-data.co.uk/notes.txt">notes.txt</a>. The raw files are in the repository,
+  unchanged.</li>
+  <li><strong>Seasons:</strong> 2010-11 to 2025-26 (16 seasons, 6,080 matches).</li>
+  <li><strong>How each part was used:</strong> 2010-11 to 2014-15 only to warm up the Elo ratings;
+  models trained from 2015-16 onwards; settings chosen on <em>walk-forward validation</em> (train on all
+  earlier seasons, predict the next one) over 2021-22 to 2023-24 (1,140 matches); and the test seasons
+  2024-25 and 2025-26 (760 matches) opened <strong>once</strong>, at the end, with every setting
+  frozen.</li>
+  <li><strong>Bookmaker odds are a benchmark, never an input.</strong> Odds are turned into probabilities by removing
+  the bookmaker's margin.</li>
+  <li>Match reports linked in the "worst misses" table come from the news sites named in each link.</li>
+</ul>
+
+<h2 id="features">5. Features: how they were chosen and what each group added</h2>
+<p>Features were added in groups and kept only if they improved walk-forward validation log loss with a paired
+bootstrap confidence interval that excluded zero. The form window (10 matches) was chosen this way
+(10 vs 5 matches: +0.0089 [+0.0008, +0.0170], negative = 5 better). Two ideas were tested and dropped: extra early-season columns
+(+0.0011 [−0.0028, +0.0050], positive = worse) and a different Elo speed inside the model (best K 40 vs K 50:
+−0.0003, no clear gain).</p>
+<p>To see what each group contributes, each group was shuffled across matches and the rise in log loss was measured
+(<em>permutation importance</em>, on validation seasons):</p>
+<div class="table-wrap"><table><thead><tr><th>Feature group</th><th>Columns</th><th>Rise in log loss when shuffled</th></tr></thead><tbody><tr><td>Elo</td><td>3</td><td>+0.2152</td></tr><tr><td>Form</td><td>12</td><td>+0.0295</td></tr><tr><td>Context</td><td>5</td><td>+0.0003</td></tr></tbody></table></div>
+<p>Elo ratings carry almost all the signal (+0.2152). Form adds a little (+0.0295). Context (rest days, promoted
+flags, season progress) adds nothing (+0.0003). This shows what the model relies on, not what causes
+results.</p>
+
+<h2 id="models">6. Models and why logistic regression</h2>
+<ul>
+  <li><strong>Logistic regression (LR, chosen):</strong> a weighted sum of the features turned into three
+  probabilities. Simple, fast, stable, easy to inspect.</li>
+  <li><strong>Small neural network (MLP):</strong> can learn interactions, but is sensitive to its random start and
+  needs more data.</li>
+  <li><strong>Gradient boosting:</strong> many small decision trees; flexible, but worse than LR on validation.</li>
+  <li><strong>Dixon-Coles:</strong> a classic football model that predicts goals for each team and derives result
+  probabilities from the scorelines.</li>
+</ul>
+<p>Walk-forward validation, 2021-22 to 2023-24 (log loss; skill = improvement over historical shares):</p>
+<div class="table-wrap"><table><thead><tr><th>Model</th><th>2021-22</th><th>2022-23</th><th>2023-24</th><th>Mean log loss</th><th>Skill</th><th>Accuracy</th></tr></thead><tbody><tr><td>Historical shares</td><td>1.0695</td><td>1.0510</td><td>1.0540</td><td>1.0582</td><td>0.0%</td><td>45.8%</td></tr><tr><td>Always home</td><td>∞*</td><td>∞*</td><td>∞*</td><td>∞*</td><td>–</td><td>45.8%</td></tr><tr><td>Elo rule</td><td>0.9803</td><td>0.9707</td><td>0.9509</td><td>0.9673</td><td>8.6%</td><td>54.8%</td></tr><tr><td>LR Elo</td><td>0.9706</td><td>0.9730</td><td>0.9428</td><td>0.9621</td><td>9.1%</td><td>55.4%</td></tr><tr><td>LR Elo + form + context (N=10)</td><td>0.9598</td><td>0.9706</td><td>0.9239</td><td>0.9514</td><td>10.1%</td><td>55.8%</td></tr><tr><td>Gradient boosting</td><td>0.9697</td><td>0.9686</td><td>0.9465</td><td>0.9616</td><td>9.1%</td><td>56.0%</td></tr><tr><td>MLP</td><td>0.9671</td><td>0.9688</td><td>0.9225</td><td>0.9528</td><td>10.0%</td><td>56.0%</td></tr><tr><td>Dixon-Coles</td><td>0.9525</td><td>1.0074</td><td>0.9249</td><td>0.9616</td><td>9.1%</td><td>54.8%</td></tr><tr><td>Pinnacle closing</td><td>0.9367</td><td>0.9622</td><td>0.8995</td><td>0.9328</td><td>11.8%</td><td>57.6%</td></tr></tbody></table></div>
+<p class="note">* "Always home" gives draws and away wins zero probability, so a single draw or away win makes its log
+loss infinite. Its accuracy equals the home-win share.</p>
+<p><strong>Why LR:</strong> it had the best validation log loss (0.9514, skill 10.1%). The MLP was
+statistically tied (0.9528), so the simpler model won. This choice was fixed <em>before</em> the test seasons were
+opened; the other models were scored on the test seasons for comparison only.</p>
+
+<h2 id="results">7. Results on the test seasons</h2>
+<figure>
+  <a href="figures/test_results.png"><img src="figures/test_results.png" alt="Dot plot of test log loss by model. Average closing odds 0.9893, LR 1.0100, Elo rule 1.0108, historical shares 1.0824."></a>
+  <figcaption>Tap a figure to open it full size. Test log loss by model (760 matches). Dashed line: bookmakers' average closing odds.</figcaption>
+</figure>
+<div class="table-wrap"><table><thead><tr><th>Model</th><th>2024-25</th><th>2025-26</th><th>Mean log loss</th><th>Skill</th><th>Accuracy</th></tr></thead><tbody><tr><td>Historical shares</td><td>1.0811</td><td>1.0838</td><td>1.0824</td><td>0.0%</td><td>41.7%</td></tr><tr><td>Always home</td><td>∞*</td><td>∞*</td><td>∞*</td><td>–</td><td>41.7%</td></tr><tr><td>Elo rule</td><td>0.9878</td><td>1.0339</td><td>1.0108</td><td>6.6%</td><td>52.1%</td></tr><tr><td>LR</td><td>0.9849</td><td>1.0351</td><td>1.0100</td><td>6.7%</td><td>50.7%</td></tr><tr><td>Boosting</td><td>1.0084</td><td>1.0443</td><td>1.0264</td><td>5.2%</td><td>51.3%</td></tr><tr><td>MLP</td><td>0.9841</td><td>1.0381</td><td>1.0111</td><td>6.6%</td><td>50.3%</td></tr><tr><td>Dixon-Coles</td><td>0.9798</td><td>1.0329</td><td>1.0063</td><td>7.0%</td><td>49.7%</td></tr><tr><td>Average closing odds</td><td>0.9667</td><td>1.0118</td><td>0.9893</td><td>8.6%</td><td>52.5%</td></tr></tbody></table></div>
+<p class="note">* Infinite log loss, see section 6. Skill = 1 − (model log loss ÷ historical-shares log loss).</p>
+
+<h3>Is the difference real or luck?</h3>
+<p>A <em>paired bootstrap</em> resamples the test matches thousands of times, keeping both models' losses for each
+match together, and gives a 95% confidence interval for the difference. If the interval includes 0, the two are a
+statistical tie.</p>
+<div class="table-wrap"><table><thead><tr><th>Comparison</th><th>Matches</th><th>Mean difference [95% CI]</th><th>Reading</th></tr></thead><tbody><tr><td>LR minus Elo rule</td><td>760</td><td>−0.0008 [−0.0141, +0.0133]</td><td>tie (CI includes 0)</td></tr><tr><td>LR minus Average closing odds</td><td>760</td><td>+0.0208 [+0.0069, +0.0346]</td><td>first is worse</td></tr><tr><td>LR minus MLP</td><td>760</td><td>−0.0011 [−0.0073, +0.0053]</td><td>tie (CI includes 0)</td></tr><tr><td>LR minus Pinnacle closing</td><td>590</td><td>+0.0213 [+0.0056, +0.0369]</td><td>first is worse</td></tr><tr><td>Average closing odds minus Pinnacle closing</td><td>590</td><td>−0.0012 [−0.0029, +0.0004]</td><td>tie (CI includes 0)</td></tr></tbody></table></div>
+<p>Pinnacle (a sharp bookmaker) odds are missing in the source data for part of 2025-26, so the Pinnacle
+comparison uses the 590 matches that have them (LR 0.9994, Pinnacle 0.9769, average odds 0.9752).
+Average odds and Pinnacle are a statistical tie (−0.0012 [−0.0029, +0.0004]), so average odds are the main benchmark.</p>
+
+<h3>Calibration and spread</h3>
+<figure>
+  <a href="figures/calibration_lr.png"><img src="figures/calibration_lr.png" alt="Calibration curves for home win, draw and away win, with histograms of predicted probabilities."></a>
+  <figcaption>When LR says X%, how often did it happen? Points near the dashed line are well calibrated.</figcaption>
+</figure>
+<p>Calibration is good across most of the range. The main exception is strong home favourites: in the 70%–80% bin
+LR predicted 75% on average and 59% happened (69 matches).</p>
+
+<h3>Confusion matrix (most likely outcome vs what happened)</h3>
+<div class="table-wrap"><table><thead><tr><th>Actual ↓ / predicted →</th><th>Home</th><th>Draw</th><th>Away</th></tr></thead><tbody><tr><td>Home win</td><td>251</td><td>0</td><td>66</td></tr><tr><td>Draw</td><td>119</td><td>0</td><td>78</td></tr><tr><td>Away win</td><td>111</td><td>1</td><td>134</td></tr></tbody></table></div>
+<p>Accuracy is LR 50.7% vs bookmakers 52.5%. Accuracy is a poor guide in football because draws are
+almost never the single most likely outcome (see section 10), which is why log loss is the main metric.</p>
+
+<h2>8. Comparison with the non-AI rules and the bookmakers</h2>
+<ul>
+  <li><strong>vs historical shares:</strong> clearly better (1.0100 vs 1.0824; skill 6.7%).</li>
+  <li><strong>vs the Elo rule:</strong> a tie (−0.0008 [−0.0141, +0.0133]). On validation LR beat it (0.9514 vs 0.9673), but
+  that edge did not carry over to the test seasons.</li>
+  <li><strong>vs the MLP</strong> (the runner-up on validation): a tie on test too (1.0111; −0.0011 [−0.0073, +0.0053]).</li>
+  <li><strong>vs the bookmakers:</strong> worse (+0.0208 [+0.0069, +0.0346] vs average odds; +0.0213 [+0.0056, +0.0369] vs Pinnacle). The
+  bookmakers' skill is 8.6% vs LR's 6.7%.</li>
+</ul>
+
+<h2 id="findings">9. Findings and conclusions</h2>
+<ul>
+  <li><strong>The test seasons were harder for everyone.</strong> Historical shares went from 1.0582
+  (validation) to 1.0824; home wins fell from 45.8% to 41.7% of matches; Pinnacle went
+  from 0.9328 to 0.9769. LR's season log losses were 0.9849 and 1.0351 (bookmakers 0.9667 and
+  1.0118).</li>
+  <li><strong>LR's gap to the bookmakers held steady</strong> (+0.0186 on validation vs Pinnacle, +0.0208 on
+  test vs average odds), so the drop in skill is mostly the seasons, not overfitting.</li>
+  <li><strong>Machine learning added little over a simple rating rule.</strong> Elo ratings carry almost all the
+  signal; recent form helped on validation but not on the test seasons. An honest negative result.</li>
+  <li><strong>Dixon-Coles did best of our models on the test seasons</strong> (1.0063), but it was not chosen:
+  picking it now would mean choosing a model on the test set. It stays a comparison.</li>
+  <li><strong>No model beat the bookmakers</strong>, which is the expected outcome: they see team news, injuries and
+  transfers that this data does not contain.</li>
+</ul>
+
+<h2 id="fails">10. Where it fails</h2>
+<h3>Learning vs irreducible error</h3>
+<figure>
+  <a href="figures/learning_curve.png"><img src="figures/learning_curve.png" alt="Learning curve: validation log loss for LR and MLP by number of training seasons."></a>
+  <figcaption>Validation log loss by how many past seasons the model was trained on.</figcaption>
+</figure>
+<p>LR improves from 1.0144 (1 season) to 0.9724 (2) and 0.9531 (4), then flattens (0.9514 with all
+seasons): more data of the same kind will not help it much, so most of its remaining error is
+<em>irreducible</em> with these inputs. The MLP is still improving (0.9958 → 0.9701 → 0.9602 →
+0.9528): it is the model that is short of data.</p>
+<figure>
+  <a href="figures/error_heatmap.png"><img src="figures/error_heatmap.png" alt="Heatmap of per-match log loss for six models, test matches sorted from easiest to hardest."></a>
+  <figcaption>Each column is one test match, sorted from easiest to hardest; darker = bigger error.</figcaption>
+</figure>
+<p>All models, including the bookmakers, fail on the same matches: per-match losses correlate 0.92 on average
+across models (lowest pair 0.88). The hardest 10% of matches account for 19% of LR's total
+loss. These are upsets no one saw coming. LR's gap between training and test log loss was +0.026 in 2024-25 and
++0.074 in 2025-26, the harder season.</p>
+
+<h3>Draws</h3>
+<p>There were 197 draws in the test seasons. The highest draw probability LR ever gave was 34%
+(bookmakers 32%), so a draw is almost never the most likely outcome: LR picked a draw 1
+time(s), and its draw recall is 0%. This is normal in football and the reason probabilities matter more
+than picks.</p>
+
+<h3>Promoted teams and club size</h3>
+<div class="table-wrap"><table><thead><tr><th>Matches</th><th>N</th><th>LR</th><th>Bookmakers</th><th>LR − bookmakers</th></tr></thead><tbody><tr><td>Established only</td><td>544</td><td>1.0412</td><td>1.0236</td><td>+0.0175</td></tr><tr><td>Promoted team involved</td><td>216</td><td>0.9317</td><td>0.9027</td><td>+0.0289</td></tr><tr><td>Big vs big</td><td>60</td><td>1.0500</td><td>1.0395</td><td>+0.0105</td></tr><tr><td>Big vs small</td><td>336</td><td>0.9316</td><td>0.9162</td><td>+0.0153</td></tr><tr><td>Small vs small</td><td>364</td><td>1.0759</td><td>1.0484</td><td>+0.0275</td></tr></tbody></table></div>
+<p>The gap to the bookmakers is largest when a promoted team plays (+0.029 vs +0.018 for
+established teams only): bookmakers know about summer signings, the model does not. "Big" clubs are the top 6
+by Elo rating at the start of each season.</p>
+
+<h3>The 10 most confidently wrong predictions</h3>
+<p>9 of the 10 were away wins. The bookmakers also missed them, giving the actual result only
+8% to 18%. The notes come from a quick check of match reports.</p>
+<div class="table-wrap"><table><thead><tr><th>Date</th><th>Match</th><th>LR gave the result</th><th>Bookmakers gave</th><th>Log loss</th><th>What happened</th><th>Source</th></tr></thead><tbody><tr><td>2025-02-22</td><td>Arsenal 0-1 West Ham</td><td>5.6%</td><td>8.2%</td><td>2.887</td><td>Bowen header before half-time; Arsenal down to ten men after Lewis-Skelly&#x27;s red card (73&#x27;), despite 20 shots to 5.</td><td><a href="https://www.nbcsports.com/soccer/news/arsenal-vs-west-ham-recap-final-score-video-highlights-player-ratings">report</a></td></tr><tr><td>2026-02-11</td><td>Crystal Palace 2-3 Burnley</td><td>6.9%</td><td>13.7%</td><td>2.675</td><td>Palace led 2-0; Burnley scored three in seven first-half minutes (incl. an own goal) for their first league win since October.</td><td><a href="https://www.premierleague.com/en/news/4581396/crystal-palace-2-burnley-3-match-report-11-february-2026">report</a></td></tr><tr><td>2024-11-10</td><td>Tottenham 1-2 Ipswich</td><td>7.6%</td><td>9.1%</td><td>2.580</td><td>Newly promoted Ipswich&#x27;s first Premier League win of the season; 2-0 up at half-time (Szmodics, Delap).</td><td><a href="https://www.sportsmole.co.uk/football/spurs/result/eleventh-heaven-ipswich-pick-up-first-pl-win-as-spurs-comeback-powers-fail_557830.html">report</a></td></tr><tr><td>2025-04-02</td><td>Bournemouth 1-2 Ipswich</td><td>8.3%</td><td>12.4%</td><td>2.494</td><td>Ipswich&#x27;s first league win of 2025 (Broadhead, Delap); Bournemouth in a poor run, scoring with two shots on target.</td><td><a href="https://www.skysports.com/football/bournemouth-vs-ipswich/report/506098">report</a></td></tr><tr><td>2025-01-26</td><td>Tottenham 1-2 Leicester</td><td>8.8%</td><td>17.2%</td><td>2.426</td><td>Spurs led at half-time; Vardy and El Khannouss scored early in the second half; Leicester ended a long losing run, Spurs&#x27; winless run reached seven.</td><td><a href="https://www.skysports.com/football/spurs-vs-leicester/report/506035">report</a></td></tr><tr><td>2026-05-24</td><td>Man City 1-2 Aston Villa</td><td>8.9%</td><td>14.0%</td><td>2.419</td><td>Not verified: no match report found in a quick web search.</td><td>none found</td></tr><tr><td>2024-12-30</td><td>Ipswich 2-0 Chelsea</td><td>9.5%</td><td>12.8%</td><td>2.353</td><td>Ipswich&#x27;s first home Premier League win since 2002 (Delap penalty, Hutchinson after a defensive error); Chelsea had 76% possession.</td><td><a href="https://www.si.com/onsi/soccer/chelsea/match-coverage/ipswich-2-0-chelsea-liam-delap-the-difference-as-former-blue-omari-hutchinson-compounds-chelsea-s-festive-woes-01jga3pjev0m">report</a></td></tr><tr><td>2024-09-14</td><td>Liverpool 0-1 Nott&#x27;m Forest</td><td>10.5%</td><td>8.0%</td><td>2.255</td><td>Hudson-Odoi (72&#x27;) gave Forest their first win at Anfield since 1969; keeper Sels made key saves; Slot&#x27;s first defeat.</td><td><a href="https://www.irishtimes.com/sport/soccer/2024/09/14/nottingham-forest-stun-liverpool-at-anfield-to-hand-arne-slot-first-defeat">report</a></td></tr><tr><td>2026-04-11</td><td>Arsenal 1-2 Bournemouth</td><td>10.6%</td><td>14.7%</td><td>2.243</td><td>Kroupi and Alex Scott scored for Bournemouth around a Gyokeres penalty; a blow to Arsenal&#x27;s title race.</td><td><a href="https://www.skysports.com/football/arsenal-vs-bournemouth/report/531439">report</a></td></tr><tr><td>2025-02-22</td><td>Bournemouth 0-1 Wolves</td><td>11.0%</td><td>18.4%</td><td>2.210</td><td>Bournemouth down to ten men after Zabarnyi&#x27;s VAR-upgraded red card (31&#x27;); Cunha scored five minutes later.</td><td><a href="https://skysports.com/football/bournemouth-vs-wolves/report/506059">report</a></td></tr></tbody></table></div>
+
+<h2 id="errors">11. How the code handles errors and unexpected inputs</h2>
+<ul>
+  <li><strong>Data checks on load:</strong> missing columns or values, unknown results, results that disagree with
+  the score, negative or non-whole statistics, duplicate fixtures, a team playing itself or twice on one day, dates
+  outside the season, and the wrong number of matches for the number of teams all stop the run with a clear message.
+  Team names that look like two spellings of one club are flagged.</li>
+  <li><strong>Missing files or empty files</strong> stop with a message saying how to download them.</li>
+  <li><strong>Missing bookmaker odds:</strong> the benchmark is skipped with a warning; odds of 1 or less are
+  rejected.</li>
+  <li><strong>Test seasons are locked:</strong> they cannot be loaded unless explicitly allowed, and the run checks
+  that loading them does not change a single earlier feature (no look-ahead).</li>
+  <li><strong>Settings are checked, not trusted:</strong> the one-command rebuild stops if any tuning grid now picks a
+  different setting from the saved one, or if any model beats the bookmakers on the test set ("too good to be true":
+  assume a bug first).</li>
+  <li><strong>Tests:</strong> automated tests cover worked examples, recomputations from the raw data, error cases, a
+  deliberately planted look-ahead bug that the tests must catch, and an end-to-end run.</li>
+  <li><strong>This page:</strong> built by Python from a template; the build stops if any number is missing.</li>
+</ul>
+
+<h2 id="limits">12. Limitations</h2>
+<ul>
+  <li><strong>Small test sample:</strong> two seasons (760 matches); confidence intervals are wide and
+  one unusual season moves the results.</li>
+  <li><strong>No team news:</strong> injuries, line-ups, transfers and managers are not in the data; this is most of
+  the bookmakers' edge, especially for promoted teams.</li>
+  <li><strong>No expected goals (xG) or playing style:</strong> the planned source (Understat) changed how it serves
+  data, so these inputs were not tested.</li>
+  <li><strong>Draws</strong> are hard to forecast for any model.</li>
+  <li><strong>Early-season weakness:</strong> form over the last 10 matches carries over from the previous
+  season, which is a rough guess after a summer of changes.</li>
+  <li><strong>Feature importance is not causation:</strong> it shows what the model uses, not what wins matches.</li>
+  <li><strong>The MLP</strong> depends on its random starting point; results are averaged over several seeds.</li>
+</ul>
+
+<h2 id="code">13. Code and reproduction</h2>
+<p>All code, data, tests and the decision log are in the repository: <a href="https://github.com/aidar-abd/epl-predictor">https://github.com/aidar-abd/epl-predictor</a>. The
+<a href="https://github.com/aidar-abd/epl-predictor#readme">README</a> explains how to recreate every number and figure on this page with one command.
+Every number on this page is filled in by Python from the generated tables; none is typed by hand.</p>
+<p class="muted">Data: <a href="https://www.football-data.co.uk/">football-data.co.uk</a>. MIT 15.561, Fall 2026,
+HW 4.</p>
+
+</main>
+</body>
+</html>

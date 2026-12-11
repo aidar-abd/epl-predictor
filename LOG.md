@@ -623,3 +623,59 @@ Format: decision · why · options considered · who decided · pushback (if any
 - Options: (A) average headline + Pinnacle subset; (B) Pinnacle only, 590 matches;
   (C) Pinnacle filled with average odds where missing.
 - Who: Agent → Student (chose A).
+
+**45. Page tool: `string.Template` (standard library); hosting: GitHub Pages from `docs/`.**
+- Templates in `site/`, generated page in `docs/` (PLAN §11). `Template.substitute()`
+  raises on any missing value, so the build stops; tables via `pandas.to_html`.
+  Relative paths; figures copied into `docs/`; `docs/.nojekyll`.
+- Hosting: GitHub Pages, default branch, `/docs` folder (Pages can only serve the
+  root or `/docs`). `layer-5` must be merged before publishing. Replaces Netlify in
+  PLAN §10. The student pushes and publishes.
+- Options: template A1 `string.Template` / A2 Jinja2 (new dependency); hosting
+  B1 GitHub Pages / B2 Netlify.
+- Who: Agent → Student (chose A1 + B1).
+- Pushback: the student asked whether GitHub Pages is easy to set up; the agent
+  listed the steps (public repo, Settings → Pages → branch + `/docs`).
+
+**46. Main page content: full PLAN §10 order, existing outputs, plus one results chart.**
+- Sections 1–13 as in PLAN §10. Tables: `layer2_results` (validation), `test_results`,
+  `test_comparisons`, `test_results_pinnacle_subset`, `test_confusion_lr`,
+  `permutation_importance`, `test_errors_by_group`, `test_worst_lr` (with the student's
+  notes and links). Figures: `calibration_lr`, `learning_curve`, `error_heatmap`, and
+  a new results chart (test log loss by model, bookmaker line, LR 95% CI).
+  "Always home" shown as ∞ with a footnote. All prose numbers filled by Python.
+- Options: A existing figures only; B + results chart; C B + per-season chart.
+  A shorter 8-section page was also considered.
+- Who: Agent → Student (chose full version with B).
+- Pushback: the student asked for a concise version; the agent's short version cut
+  learning vs irreducible error to one line. The student asked where it was shown and
+  why it was missing (required by the brief, PLAN §10 item 10), then chose the full version.
+
+**47. README (lean), integration test as a fast pipeline test (B1), joblib pinned.**
+- README: what it is, page link, setup, commands, page item → CSV/figure → function
+  map, data and credits, repo layout, how AI was used. No hand-typed results.
+- Integration test: one pytest chaining load → Elo → features → walk-forward LR →
+  page build on a few seasons, in a temp folder (seconds). Deviation from PLAN §9's
+  wording ("`run_all.py` on a two-season sample"): `run_all.py` stops by design when
+  a grid disagrees with `config.py`, which a small sample would trigger. The full
+  `run_all.py` is checked by the clean rebuild instead.
+- `joblib` pinned in `requirements.txt` (imported directly by `run_all.py`; was only
+  installed through scikit-learn).
+- Options: B1 pipeline test; B2 `--sample` mode in `run_all.py`; B3 full run as an
+  opt-in slow test.
+- Who: Agent → Student (chose B1, README and pin).
+- Pushback: the student asked what an integration test is and why it is needed, what
+  a joblib pin is, and for the options in simpler language.
+
+**48. Results chart: no CI whisker on LR's bar; paired CIs in the subtitle and text.**
+- A CI on LR's own mean log loss is wide (shared hard matches) and would overlap the
+  bookmaker bar, wrongly suggesting no difference; the paired test shows LR is worse
+  than average odds (+0.0208 [+0.0069, +0.0346]). Amends LOG #46.
+- Options: A no whiskers, paired CIs in subtitle; B extra panel of paired differences;
+  C whisker as planned.
+- Who: Agent → Student (chose A).
+
+**49. `scipy` also pinned (same reason as `joblib`, LOG #47).**
+- `dixon_coles.py` imports `scipy` directly; it was only installed through scikit-learn.
+  Pinned at the venv's versions (`scipy==1.18.1`, `joblib==1.6.0`); no result changes.
+- Who: Agent (mechanical, within LOG #47).

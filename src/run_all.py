@@ -1,7 +1,8 @@
 """Rebuild every number, table and figure: python src/run_all.py.
 
-Writes CSVs to outputs/tables/ and PNGs to outputs/figures/. Layers 1-2 and the
-Layer 4 validation checks use 2010-11 to 2023-24 only; the frozen Layer 4 test
+Writes CSVs to outputs/tables/, PNGs to outputs/figures/ and the report
+page to docs/. Layers 1-2 and the Layer 4 validation checks use 2010-11
+to 2023-24 only; the frozen Layer 4 test
 (LOG #40-#44) then loads the test seasons and scores them, with no tuning.
 """
 import sys
@@ -33,6 +34,7 @@ from layer4 import (  # noqa: E402
     N_WINDOW, all_data, check_same_history, run_error_analysis, run_test, run_validation_checks,
 )
 from load_data import load_matches  # noqa: E402
+import build_site  # noqa: E402
 from models import (  # noqa: E402
     BOOST_DEPTH_GRID, BOOST_MIN_LEAF_GRID, MLP_ALPHA_GRID, MLP_LAYERS_GRID, boosting_predictor,
     fit_boosting, fit_logreg, fit_mlp, logreg_predictor, mlp_predictor, predict_mlp,
@@ -261,6 +263,8 @@ def main():
     check_same_history(features[n], data_all)
     test_per_match, _ = run_test(df_all, data_all)
     run_error_analysis(test_per_match, data_all)
+    section("Report page (LOG #45, #46)")
+    print(f"wrote {build_site.build()}")
 
 
 def run_early_season(df, data, n, per_match, lr_name):
