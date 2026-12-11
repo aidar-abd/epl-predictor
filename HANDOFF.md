@@ -143,8 +143,8 @@ rise exceeds LR's total skill because shuffled ratings make confident wrong pred
 ## Housekeeping
 
 - Git: Layer 0 = `master` (`81745b1`); Layer 1 = branch `layer-1` (`499475d`); Layer 2 =
-  branch `layer-2` (`137642d`, checked out). **Layer 4 is not committed.** Commit only when
-  the student asks (suggest a `layer-4` branch).
+  branch `layer-2` (`137642d`); Layer 4 = branch `layer-4` (`5103719`, checked out).
+  Commit only when the student asks (suggest a `layer-5` branch). Nothing is pushed.
 - Test seasons have now been opened (Layer 4). Do not tune anything on them.
 - No README yet (Layer 5). `site/` and `docs/` folders exist and are empty.
 
