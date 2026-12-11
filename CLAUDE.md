@@ -41,7 +41,7 @@ Build an ML model that predicts the result of a Premier League match before
 kickoff (home win / draw / away win probabilities), evaluate it on seasons it
 never saw, compare it with simple non-AI rules and with bookmaker odds, and
 present it on a public webpage backed by reproducible code. A second page
-tracks live predictions for the 2026-27 season.
+with live 2026-27 predictions is optional (LOG #50).
 
 Writing code is only part of the job. The point is choosing a problem where ML
 fits, sound data and model choices, honest evaluation, and correct conclusions.

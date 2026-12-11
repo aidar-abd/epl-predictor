@@ -679,3 +679,13 @@ Format: decision · why · options considered · who decided · pushback (if any
 - `dixon_coles.py` imports `scipy` directly; it was only installed through scikit-learn.
   Pinned at the venv's versions (`scipy==1.18.1`, `joblib==1.6.0`); no result changes.
 - Who: Agent (mechanical, within LOG #47).
+
+**50. Layer 6 ("This season" live page) moved to Optional.**
+- The brief requires one webpage (problem, data, model, evaluation, comparison with a non-AI
+  approach, limitations), a public repo with README, and the reflection; it does not require a
+  live page. Layers 0–5 are the complete solution. The student is short on time.
+- PLAN updated as for Layer 3 (LOG #37): the Layer 6 heading stays with a pointer; its plan moves
+  under "Optional"; deliverables, data split row, §10 Page 2, §13, §14 checklist and §15 map marked
+  optional; CLAUDE.md project goal updated. HANDOFF: next step is publishing, not Layer 6.
+- Options: (1) move to Optional; (2) keep Layer 6 as the next layer.
+- Who: Student.

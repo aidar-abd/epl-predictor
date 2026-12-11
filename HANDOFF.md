@@ -4,8 +4,10 @@ Current state of the project, for the agent starting the next chat.
 Rewritten at the end of every layer (see `CLAUDE.md`). History is in `LOG.md`.
 
 **Last updated:** 2026-12-10, end of Layer 5 (approved by the student).
-**Next:** Layer 6 — "This season" live page (`PLAN.md` §6 Layer 6, §10 Page 2), **only if
-time allows**. The student is short on time; the required work (Layers 0–5) is done.
+**Next:** nothing required. Layer 6 (live page) was **moved to Optional** (LOG #50); the
+required work (Layers 0–5) is done. Remaining: the student publishes, checks the URL,
+records the hand-check and writes the reflection. Optional: the live page
+(`PLAN.md` §6 Optional, "former Layer 6"), and the final docstring pass over `src/` and `tests/`.
 
 Read `CLAUDE.md`, then this file, then `PLAN.md`, then `LOG.md` before starting.
 Raise decisions **one at a time**, concisely, in simple language (LOG #32; in Layer 5 the
@@ -23,7 +25,7 @@ student repeatedly asked for shorter, simpler option lists).
 | 3 — Team style (Understat) | Skipped → Optional (LOG #37). |
 | 4 — Final test and error analysis | Complete. |
 | 5 — Webpage, README, deployment | **Complete** (2026-12-10). 137 tests pass; clean rebuild verified. Publishing is the student's step (see below). |
-| 6 — Live page | Not started. Optional, if time allows. |
+| 6 — Live page | Moved to Optional (LOG #50). Not started. |
 
 ## Publishing (student, not the agent)
 
@@ -97,10 +99,10 @@ Validation: LR 0.9514, Pinnacle 0.9328. Details: `outputs/tables/`, LOG #40–#4
 - `run_all.py` re-scores the test seasons on every run (no tuning). Never change a setting after
   looking at test results.
 
-## Open questions for Layer 6 (raise one at a time, concisely)
+## Open questions if the optional live page is ever built (raise one at a time, concisely)
 
-1. **Go / no-go and scope:** is there time for Layer 6, and the leanest version (e.g. next-gameweek
-   predictions + track record only, no running-score chart)?
+1. **Scope:** the leanest version (e.g. next-gameweek predictions + track record only, no
+   running-score chart).
 2. **Live model:** LR retrained on all seasons up to 2025-26, then frozen (PLAN Layer 6 step 1).
 3. **Fixtures source:** FPL API (no key) vs football-data's `E0_2627.csv` only (results and odds,
    but no future fixtures).
@@ -111,15 +113,15 @@ Validation: LR 0.9514, Pinnacle 0.9328. Details: `outputs/tables/`, LOG #40–#4
 ## Housekeeping
 
 - Git: `master` = Layers 0–5 (after the merge); branches `layer-1`, `layer-2`, `layer-4`, `layer-5`.
-  History is linear. Commit only when the student asks (suggest a `layer-6` branch).
+  History is linear. Commit only when the student asks.
 - Pushing and publishing are the student's (CLAUDE.md).
 - Test seasons are opened: never tune anything on them.
 - Final docstring pass over `src/` and `tests/` (CLAUDE.md) is still to do at the very end; the
   Layer 5 code has had its pass.
 
-## First steps for Layer 6
+## First steps for a next chat (if any)
 
 1. Read the files above; check with the student whether the site is published.
 2. Run `python -m pytest` (expect 137 passed).
-3. Raise the open questions one at a time, starting with go / no-go and scope.
-4. Build `src/live.py` / `src/update_live.py`, the append-only log, page 2 and the live tests (PLAN §9).
+3. Ask what the student wants: the optional live page, the final docstring pass, or fixes after
+   publishing. For the live page, raise the open questions above one at a time.

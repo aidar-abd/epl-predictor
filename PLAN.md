@@ -45,13 +45,13 @@ This is a **classification** problem (choosing between categories) with
 
 | Deliverable | Requirement |
 |---|---|
-| Webpage (public URL) | Problem, why ML, input/output/labels, data, model choice, evaluation, findings and conclusions, comparison with the non-AI approach, error handling, limitations. Plus a "This season" page with upcoming predictions and a live track record. |
+| Webpage (public URL) | Problem, why ML, input/output/labels, data, model choice, evaluation, findings and conclusions, comparison with the non-AI approach, error handling, limitations. (Optional, LOG #50: a "This season" page with upcoming predictions and a live track record.) |
 | GitHub repo (public) | Reproducible code, **the evaluation data and test cases**, and a README explaining how to recreate every number and figure on the webpage. No API keys or secrets. |
 | Reflection report | 1–2 page Google Doc, written by me without AI. |
 
 The brief asks for **one complete ML solution first**, before extra analyses or
-visual polish. Layers 1–5 below are that solution; Layer 6 and the optional
-items come after it.
+visual polish. Layers 1–5 below are that solution; the optional items (including the
+former Layer 6 live page, LOG #50) come after it.
 
 ## 4. Roles
 
@@ -105,7 +105,7 @@ items come after it.
 | Training set | 2015-16 → 2022-23 | Fitting the models. |
 | Validation set | 2021-22, 2022-23, 2023-24 (walk-forward, see §7) | Choosing features and settings. |
 | Test set | 2024-25 and 2025-26 | Final results only. **Opened once, at the end.** These are the "data not used to develop the system" that the brief asks for. |
-| Live season | 2026-27 | The "This season" page (Layer 6). A true forward test: these matches had not been played when the model was built. |
+| Live season | 2026-27 | Optional "This season" page (former Layer 6, LOG #50). A true forward test: these matches had not been played when the model was built. |
 
 The split is by **time, not at random**, so the model never learns from
 the future.
@@ -119,7 +119,7 @@ It makes results look much better than they really are.
 - Columns from the match itself (`HS`, `HST`, `HC`, `HY`, the match's own xG)
   are never used directly, only as averages over earlier matches.
 - Bookmaker odds are a **benchmark**, not a feature (see §7).
-- Live predictions are saved before kickoff and never changed (see Layer 6).
+- Live predictions are saved before kickoff and never changed (optional live page, LOG #50).
 
 ---
 
@@ -339,7 +339,15 @@ new figure, a test-results dot plot with paired CIs in the subtitle (LOG #46,
 4-season sample (LOG #47). Clean rebuild in a fresh venv: all 40 tables and 4
 figures byte-identical, page identical, 137 tests pass. See `HANDOFF.md`.
 
-### Layer 6 — "This season" page (live predictions)
+### Layer 6 — "This season" page: moved to Optional (LOG #50)
+Moved to "Optional" below on 2026-12-10: the brief requires one webpage, not a
+live page, and the student is short on time. The project ends with Layer 5;
+the plan is kept below in case there is time. Layer numbers are kept so
+earlier LOG entries still match.
+
+### Optional (only if time allows)
+
+#### "This season" live page, former Layer 6 (LOG #50)
 **Goal:** show predictions for upcoming matches, and how past predictions this
 season compared with the real results.
 
@@ -383,7 +391,7 @@ season compared with the real results.
 **Done when:** the page shows the next gameweek's predictions and every finished
 2026-27 match, and the tests in §9 pass.
 
-### Optional (only if time allows)
+#### Other optional items
 - **Team style (Understat), former Layer 3** (LOG #37). First step: find a
   working xG source (the `soccerdata` Understat reader failed, 2026-12-10).
   Then, as planned:
@@ -472,7 +480,7 @@ because one season (380 matches) is too noisy on its own.
 - All settings and features are chosen on walk-forward validation.
   The test set is used once.
 - The same metric is used for tuning and for reporting (log loss).
-- The live season (Layer 6) is reported separately from the test set.
+- The live season (optional, LOG #50) is reported separately from the test set.
 
 ---
 
@@ -558,7 +566,7 @@ tests, clean rebuild.
 12. Limitations.
 13. Links to the code and README.
 
-**Page 2 — This season (2026-27):**
+**Page 2 — This season (2026-27), optional (LOG #50):**
 1. **Next matches:** each upcoming match with home / draw / away probabilities.
 2. **Track record:** every finished match with the prediction, the result and
    whether the favourite won; backfilled vs. logged-live predictions marked.
@@ -653,7 +661,8 @@ epl-predictor/
       submission, so at least the match-level table used for evaluation must be
       included. Decide between the raw scraped files and only the processed
       feature table, after checking Understat's terms of use.
-- [ ] Live page updates: by hand, or automated with GitHub Actions (and how often).
+- [ ] (Only if the optional live page is built, LOG #50.) Live page updates: by
+      hand, or automated with GitHub Actions (and how often).
 - [ ] Which optional extras, if any.
 - [x] Live bookmaker benchmark: Pinnacle on the test seasons, average closing
       odds (`AvgC*`) on the live season, plus a test-season check of average
@@ -666,11 +675,12 @@ epl-predictor/
 
 ## 14. Submission checklist (Canvas)
 
-- [ ] Public webpage URL (both pages), checked in an incognito window
+- [ ] Public webpage URL, checked in an incognito window
 - [ ] Source code and project files (public GitHub repo), including the
       evaluation data, test cases and README with reproduction steps
 - [x] `run_all.py` recreates every number and figure in the main report
-- [ ] `update_live.py` runs cleanly and the prediction log is append-only
+- [ ] (Only if the optional live page is built, LOG #50.) `update_live.py` runs
+      cleanly and the prediction log is append-only
 - [x] All tests pass after a clean rebuild
 - [x] Test set used once; the result is logged
 - [x] No API keys or secrets in the repo
@@ -693,7 +703,7 @@ Every requirement in the brief, and where this plan covers it.
 | Evaluation on data not used to develop the system | §5 split, §7; test set opened once |
 | Appropriate measures | §7 |
 | Better than a reasonable non-AI approach, and where it still fails | §7 comparisons, Layer 4; webpage sections 8 and 10 |
-| How the code handles errors or unexpected inputs | §9 error-handling tests, Layer 6 step 8; webpage section 11 |
+| How the code handles errors or unexpected inputs | §9 error-handling tests; webpage section 11 |
 | One complete solution before extra analyses or polish | §3, layer order |
 | Webpage: findings, conclusions, limitations | §10 |
 | Public GitHub repo, README to reproduce numbers and figures | §3, §9 clean rebuild, §14 |
