@@ -562,3 +562,64 @@ Format: decision · why · options considered · who decided · pushback (if any
   skip docstrings; the agent explained that HANDOFF is most of it and the
   docstrings take ~5 min, and suggested the final whole-project docstring
   pass as the item to cut if time runs short.
+
+**40. Headline model: logistic regression (Elo + form + context, N = 10); all models scored on the test set.**
+- Why: best walk-forward mean (0.9514), simplest, interpretable, deterministic;
+  the MLP is a statistical tie (+0.0014 [−0.0057, +0.0087]), so the simpler model wins.
+- Test set: LR is the headline (fixed before opening the test seasons). Also scored,
+  for comparison only: MLP, boosting, Dixon-Coles, Elo rule, historical shares,
+  always home, Pinnacle closing and average closing odds (LOG #5). Test results
+  cannot change the headline model. Bootstrap CIs for LR vs Elo rule, Pinnacle, MLP.
+- Options: (A) LR; (B) MLP; (C) LR + MLP average (new, unvalidated).
+- Who: Agent → Student (chose A).
+
+**41. Test protocol: walk-forward, same as validation; settings frozen.**
+- Train 2015-16 → 2023-24, score 2024-25; train 2015-16 → 2024-25, score 2025-26
+  (`walk_forward(score_seasons=TEST_SEASONS)`, no new protocol code).
+- Frozen (current `config.py`): Elo K 50 / H 75; N = 10; LR C = 1; boosting depth 1 /
+  leaf 50; MLP (2) / L2 0.1 / 5 seeds; Dixon-Coles ξ 0.002; same features, bootstrap
+  seed and count. Written to a `test_settings` table before the test seasons are loaded.
+- Why: same procedure as validation and as real use (refit each summer); training on
+  2024-25 to score 2025-26 is not leakage (all earlier matches).
+- Options: (A) walk-forward; (B) one fit on 2015-16 → 2023-24 for both seasons.
+- Who: Agent → Student (chose A).
+
+**42. Learning curve (LR and MLP) and permutation importance (LR, by group), validation only.**
+- Learning curve: LR and MLP (frozen settings, 5 seeds) trained on the last 1, 2, 4
+  and all available seasons (6/7/8, data from 2015-16) before each validation season;
+  same three validation seasons, mean log loss. Only training rows change; Elo and
+  form keep full history, so features are identical.
+- Permutation importance: LR, feature groups shuffled as one block — Elo (3), form (12),
+  context (5); 10 repeats per validation season, model trained for that season.
+  Groups, not single columns, because form and Elo overlap (r = 0.93).
+- Why: feeds the learning vs irreducible error and "which inputs matter" sections;
+  the MLP curve shows whether the flexible model is the one short of data.
+- Options: (A) LR only, groups; (B) A + MLP learning curve; (C) A + per-column importance.
+- Who: Agent → Student (chose B).
+
+**43. Error-analysis scope: lean full (B); big clubs = top 6 by Elo at season start.**
+- Core (webpage needs it): test results for all models (log loss per season, skill,
+  accuracy); bootstrap CIs for LR vs Elo rule, Pinnacle, MLP; average-odds vs Pinnacle
+  (LOG #5); LR calibration plot + prediction spread, confusion matrix + draw recall;
+  LR train vs test gap.
+- Plus: errors by group (season; promoted vs established; big vs small clubs); the 10
+  most confidently wrong matches for LR only, with a one-line "what happened" from a
+  quick web check and a source link; error heatmap (models × test matches, easy → hard).
+- Big club = one of the 6 highest Elo ratings at the start of the season (computed
+  from data, league-agnostic); "big vs small" = exactly one side is big. Promoted =
+  existing `HomePromoted`/`AwayPromoted` flag. Fixed before opening the test seasons.
+- Options: (A) full PLAN list, 10 worst for every model; (B) lean full; (C) core only.
+- Who: Agent → Student (chose B and the big-club definition).
+
+**44. Test-set bookmaker benchmark: average closing odds (headline); Pinnacle on its subset.**
+- Found on opening the test seasons (before any result was scored or shown):
+  Pinnacle closing (and opening) odds are missing for 170 of 760 test matches, all
+  in 2025-26 from 2026-01-17 on (football-data stopped publishing them). Average
+  closing odds and all features are complete.
+- Decision: average closing odds (`AvgC*`) are the headline benchmark on all 760
+  matches (as on the live page, LOG #5). Pinnacle closing is scored, with every model,
+  on the 590 matches that have it; the LOG #5 average-vs-Pinnacle check uses those 590.
+  "Too good to be true" is checked against both.
+- Options: (A) average headline + Pinnacle subset; (B) Pinnacle only, 590 matches;
+  (C) Pinnacle filled with average odds where missing.
+- Who: Agent → Student (chose A).

@@ -310,11 +310,24 @@ untested limitation. Layer numbers are kept so earlier LOG entries still match.
   - the 10 matches each model got most confidently wrong, and what happened
     (red cards, injuries, a manager sacked mid-season).
 
+**Status (2026-12-10):** complete. 128 tests pass. Headline model LR (LOG #40);
+walk-forward test protocol (LOG #41); settings frozen in `test_settings.csv`
+before the test seasons were opened. Test log loss (760 matches): LR 1.0100,
+Elo rule 1.0108 (tie), MLP 1.0111, Dixon-Coles 1.0063, boosting 1.0264,
+average closing odds 0.9893 (headline benchmark; Pinnacle missing for 170
+matches, scored on the 590 that have it, LOG #44). No model beats the
+bookmakers. Learning curve flat for LR after ~4 seasons; Elo carries the
+model, context adds ~0. Error analysis by group, 10 worst LR matches (sourced
+notes), heatmap, calibration, draw recall 0%. Decisions LOG #40–44. See `HANDOFF.md`.
+
 ### Layer 5 — Webpage, README, deployment
 - Main report page built from a template (§10), README, clean rebuild, publish,
   and check the URLs in an incognito window.
 - `run_all.py` integration test on a small sample (§9), moved from Layer 2
   (LOG #39).
+- Inputs ready from Layer 4: `outputs/tables/test_*.csv`, `learning_curve.csv`,
+  `permutation_importance.csv`, `error_heatmap_summary.csv`, `big_clubs.csv`, and
+  figures `outputs/figures/{learning_curve,calibration_lr,error_heatmap}.png`.
 
 ### Layer 6 — "This season" page (live predictions)
 **Goal:** show predictions for upcoming matches, and how past predictions this

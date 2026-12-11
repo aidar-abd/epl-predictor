@@ -1,0 +1,18 @@
+setting,value
+headline_model,LR Elo + form + context
+elo_k,50
+elo_h,75
+form_window,10
+logreg_c,1.0
+boost_depth,1
+boost_min_leaf,50
+mlp_layers,"(2,)"
+mlp_alpha,0.1
+mlp_n_seeds,5
+dc_xi,0.002
+random_seed,2026
+n_bootstrap,2000
+features,EloHome EloAway EloDiff HomePts AwayPts HomeGD AwayGD HomeSF AwaySF HomeSA AwaySA HomeSTF AwaySTF HomeSTA AwaySTA HomeRest AwayRest HomePromoted AwayPromoted SeasonProgress
+test_seasons,2024 2025
+protocol,walk-forward (LOG #41)
+benchmark,average closing odds; Pinnacle on matches with odds (LOG #44)

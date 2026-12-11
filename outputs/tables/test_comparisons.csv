@@ -1,0 +1,6 @@
+comparison,matches,mean_diff,ci_low,ci_high,includes_zero,seasons_a_better
+LR minus Elo rule,760,-0.0008,-0.0141,0.0133,True,1
+LR minus Average closing,760,0.0208,0.0069,0.0346,False,0
+LR minus MLP,760,-0.0011,-0.0073,0.0053,True,1
+LR minus Pinnacle closing,590,0.0213,0.0056,0.0369,False,0
+Average closing minus Pinnacle closing,590,-0.0012,-0.0029,0.0004,True,1

@@ -1,0 +1,3 @@
+model,draw_recall,draws,max_pD,mean_pD,share_pick_over_60pct
+LR,0.0,197,0.3386,0.2335,0.3053
+Average closing,0.0,197,0.3227,0.2407,0.2776
